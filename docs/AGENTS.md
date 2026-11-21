@@ -73,3 +73,9 @@
   look-alike fake icon was built, and its hover/click trigger into the
   existing icon.
 - Recorded in full in `ARCHITECTURE.md` §9 (architecture principles).
+
+## 10. Sửa lặp nhiều lần không ra thì làm bộ test + log + bắt lỗi + docs (Manh 22/11/2026)
+
+- Bài học (bug che loa panel TransPeek-Windows #149→#164, 17–22/11): mò số (nâng min card 150→218, 6 vòng) + đoán nguyên nhân bằng trí nhớ không sửa được bug — mỗi lần đoán sai tốn 1 run CI + 1 lượt test của Manh. Chỉ khi có log số thật (outer/client/min/baseline) mới biết đúng chỗ thiếu.
+- Quy tắc: một bug mà sửa 2–3 lần vẫn không ra thì DỪNG đoán — làm luôn: (1) bộ test (test hồi quy cho logic trong Core; logic chỉ có ở UI thì checklist test tay rõ ràng); (2) bộ ghi log (log số thật/trạng thái thật tại chỗ lỗi, ghi vào file log có đường mở từ tray/menu, không log bằng trí nhớ); (3) sự kiện bắt lỗi (log + toast/crash log khi lỗi xảy ra, để lần sau có bằng chứng ngay); (4) ghi docs liên quan (nguyên nhân, giả thuyết đã bác, bằng chứng, hướng sửa — vào doc tính năng + TASK_QUEUE + CHANGELOG).
+- Áp dụng mọi repo (Manh 22/11/2026): rule này có trong AGENTS.md của TransPeek (mac), TransPeek-Windows, SeekZip + AGENTS.md chung của Muse — agent mới vào repo nào cũng đọc được ngay, không học lại từ đầu.
