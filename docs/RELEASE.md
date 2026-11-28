@@ -10,12 +10,12 @@ Verified on CI (macOS 15 runner, 2026-11-08):
 
 - `swift build` + `swift test` green (104 tests), and the Xcode
   project builds unsigned via `xcodebuild` (Debug in
-  `build-and-test`, Release in the on-demand `build-app` job) —
+  `build-and-test`, Release in the `build-app` job, which runs on
+  every code push since 2026-11-18 — no more `[build-app]` gate) —
   the GUI (`Sources/SeekZipApp`) compiles on CI. The `build-app`
-  job (commit message containing `[build-app]`) packages
-  `SeekZip.app` with the engines bundled and uploads it as the
-  `SeekZip-macOS` artifact, so the app can be tested without
-  installing Xcode locally.
+  job packages `SeekZip.app` with the engines bundled and uploads
+  it as the `SeekZip-macOS` artifact, so the app can be tested
+  without installing Xcode locally.
 - `scripts/package-engines.sh` downloads 7-Zip 26.05 and verifies
   its SHA-256; the CLI smoke path works (`seekzip engines`, clean
   exit codes).
@@ -185,6 +185,14 @@ Run through this on the Mac before uploading anything:
 
 ## 5. GitHub release
 
+Before tagging, check the release does not already exist: open
+<https://github.com/TranManhTuanLabs/SeekZip/releases/tag/v0.2.0> — if
+a release with this tag is already published, STOP and do not re-tag
+or re-upload: releasing again on an existing tag overwrites the
+published release (and can turn it back into a draft). Bump
+`MARKETING_VERSION` first (§8) and release the new version instead.
+A draft with the same tag is fine to reuse.
+
 ```sh
 git tag v0.2.0
 git push origin v0.2.0
@@ -220,44 +228,15 @@ seekzip engines
 
 ## 7. Lines owed in `.github/workflows/ci.yml` (owner only)
 
-Muse cannot edit workflow files (GitHub App has no Workflows
-permission — 403). Add these to `ci.yml` from the Mac and push. The
-current `ci.yml` is the M1 version: install sevenzip, `swift build`,
-`swift test`, fixtures, smoke tests.
-
-```yaml
-      - name: Install 7-Zip engine
-        run: brew install sevenzip unar   # <- add unar (M6, ENG-09)
-
-      - name: Build (core, CLI, MCP, app)
-        run: swift build
-
-      - name: Build Xcode project (app + extensions, unsigned)
-        run: |
-          xcodebuild -project SeekZip.xcodeproj -scheme SeekZip \
-            -configuration Debug build \
-            CODE_SIGNING_ALLOWED=NO
-```
-
-And append these lines to the "Matrix smoke tests via CLI" step
-(smoke coverage owed since M2/M3/M5 — the fixtures already exist,
-`generate-matrix.sh` makes `big.zip` and `nested.zip`):
-
-```sh
-          $BIN list --stream /tmp/fixtures/big.zip > /dev/null
-          $BIN list /tmp/fixtures/nested.zip inner.zip
-          $BIN preview /tmp/fixtures/nested.zip "inner.zip!/src/hello.txt"
-          $BIN verify /tmp/fixtures/plain.zip
-          $BIN convert /tmp/fixtures/plain.zip /tmp/converted.7z
-          $BIN test /tmp/converted.7z
-```
-
-Notes: the `xcodebuild` step is unsigned (`CODE_SIGNING_ALLOWED=NO`)
-because CI has no Developer ID certificate — it proves the project
-compiles, not that it is signed. It also needs a macOS runner with
-Xcode (macos-15 already has it). The `brew install unar` line enables
-ENG-09 (real-unar smoke test); the unar smoke itself is a later
-addition once the fixture exists.
+Done — nothing owed. All items listed here were added to `ci.yml` by
+2026-11-18 (verified against the current `ci.yml` on 2026-11-29):
+`brew install sevenzip unar`, the unsigned `xcodebuild` Debug step, and
+the full matrix smoke lines (`--stream`, nested, preview, verify,
+convert). The `build-app` job also runs on every code push now (the
+`[build-app]` gate was removed 2026-11-18) and signs ad-hoc. Note:
+Muse still cannot edit workflow files (GitHub App has no Workflows
+permission — 403); workflow edits go from the Mac or via the browser
+with the owner's permission.
 
 ## 8. After v0.2.0
 
@@ -269,7 +248,12 @@ addition once the fixture exists.
   store submission).
 - Versioning: bump `MARKETING_VERSION` in the Xcode project (and the
   Homebrew files) per release; `CURRENT_PROJECT_VERSION` increments
-  per build.
+  per build. **Bump right after each release** (TransPeek rule,
+  2026-11-29) — do not wait: a forgotten bump means the next release
+  reuses the old version. Note the difference from TransPeek: SeekZip's
+  version lives in `project.pbxproj`, which is NOT in `paths-ignore`,
+  so a version-only commit still runs CI (a few minutes) — there is no
+  free "bump without CI" like TransPeek's `Project.swift`.
 - Engine updates: 7-Zip releases are infrequent but security-critical
   (CVE-2026-14266 was fixed in 26.02). To update the pinned engine,
   change `SEVENZIP_VERSION` / `SEVENZIP_URL` / `SEVENZIP_SHA256` in

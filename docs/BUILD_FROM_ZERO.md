@@ -113,8 +113,9 @@ Background: [CLI + MCP research](RESEARCH/seekzip-cli-mcp-ai-need-20261110-1931/
 `.github/workflows/ci.yml` runs on a macOS 15 ARM runner for every push:
 install engine → `swift build` → `swift test` → generate fixtures →
 CLI matrix smoke tests. A red CI blocks merges. Docs-only changes
-(`docs/**`, `*.md`) do not trigger CI; the app artifact is built only when
-the commit message contains `[build-app]`. Full git + CI + build setup,
+(`docs/**`, `*.md`) do not trigger CI; the app artifact is built on
+every code push (always build since 2026-11-18 — the `[build-app]`
+commit-message gate was removed). Full git + CI + build setup,
 including the intervention log: `docs/TEST-BUILD-WORKFLOW-GITHUB/GIT-CI-BUILD-SETUP.md`.
 
 ## 11. Troubleshooting
@@ -130,7 +131,7 @@ including the intervention log: `docs/TEST-BUILD-WORKFLOW-GITHUB/GIT-CI-BUILD-SE
 
 App bundle with bundled `7zz` + license, FinderSync and Quick Look
 extensions: implemented (milestones M1–M7, app v0.2.0); CI builds the app
-artifact when the commit message contains `[build-app]`, signed ad-hoc.
+artifact on every code push, signed ad-hoc.
 Still open: Developer ID signing + notarisation (Apple Developer membership
 deferred), Homebrew tap/cask. See `docs/HANDOFF.md` for the milestone order
 and `docs/RELEASE.md` for the release checklist.
