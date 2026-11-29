@@ -7,6 +7,7 @@
 - **Ngắn, hiểu rõ thì làm luôn.**
 - **Đoạn nào dài, chưa rõ, việc nhiều thì hỏi lại:** (1) trình khung cho anh duyệt trước khi làm; (2) xong rồi thì tóm tắt những gì đã làm.
 - (Manh 18/11/2026, áp dụng mọi repo.)
+- **Tách bước rủi ro vs gộp sửa độc lập (Manh 29/11/2026, áp dụng mọi repo):** 2 quy tắc ngược nhau, dùng đúng chỗ — (1) **SỬA NHỎ ĐỘC LẬP thì GỘP 1 commit + 1 run CI + 1 lượt test** (đỡ tốn CI); (2) **VIỆC RỦI RO, DỄ GÂY LỖI, BƯỚC SAU DỰA BƯỚC TRƯỚC thì TÁCH từng bước nhỏ, mỗi bước 1 commit riêng** — để CI đỏ thì biết đúng bước nào hỏng, revert được đúng bước đó mà giữ phần ngon, không phải mò cả diff hay làm lại từ đầu. Ví dụ: WordPlayer tách 4-5 bước (interface+player → nối timer → nối loa → resume đúng từ → dọn code trùng); còn TokenIndexMap (code mới, không đổi hành vi) thì 1 commit là đủ. Đổi lại là tốn thêm vài lượt CI — đáng giá khi đụng code đang chạy ngon.
 
 ## 2. Mục tiêu dự án
 
