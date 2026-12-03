@@ -11,10 +11,12 @@ maintainer (or another AI entering this repo) can investigate a red run, fix
 a failure, or change the setup without rediscovering everything.
 
 SeekZip has a single workflow file (`.github/workflows/ci.yml`, two jobs).
-There is no `release.yml` and no pre-release automation — releases are
-manual, see `../RELEASE.md`. The CI detail (how to read a red run,
-caching, gotchas) lives in `BUILD-TEST-WORKFLOW-GITHUB-CI.md` —
-the same two-doc pair as TransPeek mac and TransPeek-Windows.
+There is no `release.yml` and no main pre-release automation — formal
+releases are manual, see `../RELEASE.md`. Feature-branch pushes publish
+their own pre-release (tag `v<version>.<run>-branch`, see §3). The CI
+detail (how to read a red run, caching, gotchas) lives in
+`BUILD-TEST-WORKFLOW-GITHUB-CI.md` — the same two-doc pair as TransPeek
+mac and TransPeek-Windows.
 
 Related docs:
 
@@ -99,8 +101,9 @@ Related docs:
 
 - Trigger: `push` and `pull_request`, on **all branches** (there is no
   `branches: [main]` filter — SeekZip works on feature branches before
-  merging, so CI must run there too). `paths-ignore` for `docs/**` and
-  `**.md` on both triggers: docs-only changes never start a run.
+  merging, so CI must run there too). `paths-ignore` for `docs/**`,
+  `**.md` and `.github/workflows/**` on both triggers: docs-only and
+  workflow-only changes never start a run.
 - Runner: `macos-15` (Apple Silicon — matches the app's target platform).
 - Two jobs, no concurrency group (unlike TransPeek, a new push does NOT
   cancel the run still going — rapid pushes can leave several runs in
@@ -229,6 +232,35 @@ Job `build-app` (`needs: build-and-test`, `runs-on: macos-15`):
   free vs ~15 GB for Xcode) — **prefer a CI artifact over asking him to
   install heavy tools locally**.
 
+### Branch pre-release (feature branches)
+
+- A feature-branch push that goes green (both jobs) publishes its own
+  pre-release, tag `v<MARKETING_VERSION>.<run>-branch` (e.g.
+  `v0.2.0.123-branch`), zip `SeekZip-macOS-<run>-branch.zip` — the
+  direct download link on the Releases page, so a branch build no longer
+  needs a manual download from the run page. The version is parsed from
+  `MARKETING_VERSION` in `SeekZip.xcodeproj/project.pbxproj` (the single
+  source of truth) — never hardcoded in `ci.yml`.
+- The build is ad-hoc signed (same as the artifact), NOT notarised —
+  for testing only. The formal release stays manual (`../RELEASE.md`):
+  signed + notarised DMG+ZIP, tag `v0.2.0`, created by hand. The branch
+  steps do nothing on `main` or on pull requests (`if:
+  github.event_name == 'push' && startsWith(github.ref,
+  'refs/heads/feature/')`).
+- Cleanup: a build deletes only older previews of ITS OWN branch —
+  the filter reads the branch each release targets
+  (`target_commitish` via the releases API + jq) and the tag pattern
+  `^v<version>[.][0-9]+-branch$`; main's releases, another branch's,
+  and `-saved` tags never match and are never deleted. The create step
+  passes `--target <branch>` (the `gh release create` default would
+  point at `main`) and is re-run safe (delete-tag-then-create, same as
+  TransPeek).
+- First preview appears on the next feature-branch CODE push (a
+  workflow-only push does not trigger a run — `paths-ignore` above).
+  Future branches created from `main` inherit the steps automatically.
+- The artifact name stays `SeekZip-macOS` (no `-branch` suffix) — open
+  question, not decided (2026-12-04).
+
 ## 4. Intervention log (what was changed, when, why)
 
 Chronological, so a future investigator can see the cause and the fix for
@@ -323,6 +355,24 @@ each recurring problem.
   the run's steps/artifacts, not just its conclusion. A workflow-only
   push does not trigger a run (`paths-ignore`), so include a code change
   (or dispatch manually) after syncing.
+
+- **2026-12-04 — Branch pre-releases, Option A (Manh; `ci.yml`,
+  same change as TransPeek mac/Windows + SeeLess).** Manh chose
+  branch previews NOW, unsigned builds, rather than waiting for the
+  first formal release: feature-branch pushes that go green publish a
+  pre-release (`v0.2.0.<run>-branch`, zip
+  `SeekZip-macOS-<run>-branch.zip`), per-branch cleanup by
+  `target_commitish`, `--target` the branch, re-run safe
+  (delete-tag-then-create). Version parsed from `project.pbxproj`
+  (`MARKETING_VERSION`, verified `0.2.0`); `permissions:
+  contents: write` added (the file had none — `gh release create`
+  needs it). `paths-ignore` gained `.github/workflows/**` (push +
+  pull_request) so workflow-only edits never start a run. The change
+  went on `main` (no feature branch exists); the branch steps do
+  nothing on main itself, and future branches inherit them. The formal
+  release stays manual and untouched; the repo's first releases will
+  be unsigned branch previews. Artifact name `SeekZip-macOS` left
+  unchanged (no `-branch` suffix — still open).
 
 ## 5. Quick reference
 
