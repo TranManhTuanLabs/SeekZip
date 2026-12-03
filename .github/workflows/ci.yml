@@ -3,19 +3,32 @@ name: CI
 # full test results are kept while compile noise is dropped. Do NOT filter
 # logs to errors only: failing tests show as "recorded an issue" lines, not
 # "error" lines, and warnings can be clues.
+# Feature-branch pushes that go green publish their own pre-release
+# (tag v<MARKETING_VERSION>.<run>-branch, e.g. v0.2.0.123-branch) so the
+# zip is on the Releases page — see the build-app job below. A later
+# build only deletes older previews of ITS OWN branch (filtered by the
+# branch each release targets). Formal releases stay manual
+# (scripts/release.sh + RELEASE.md) and are untouched by this file.
 
 on:
   # Docs-only changes never start a run — editing a .md file or anything
   # under docs/ must not run the tests (same rule as TransPeek test.yml
-  # and TransPeek-Windows build.yml).
+  # and TransPeek-Windows build.yml). Workflow-only changes never start
+  # a run either (Manh 2026-12-04, all repos).
   push:
     paths-ignore:
       - 'docs/**'
       - '**.md'
+      - '.github/workflows/**'
   pull_request:
     paths-ignore:
       - 'docs/**'
       - '**.md'
+      - '.github/workflows/**'
+
+# `gh release create` needs contents: write (same as TransPeek test.yml).
+permissions:
+  contents: write
       
 jobs:
   build-and-test:
@@ -70,6 +83,8 @@ jobs:
     # keeps the .app bundle intact, like TransPeek does), and uploads the
     # zip as a downloadable artifact, so the app can be tested without
     # installing Xcode locally. Only runs after build-and-test passes.
+    # On feature-branch pushes it also publishes a branch pre-release
+    # (steps below) — the direct download link on the Releases page.
     needs: build-and-test
     runs-on: macos-15
     steps:
@@ -113,3 +128,37 @@ jobs:
           name: SeekZip-macOS
           path: SeekZip-macOS.zip
           retention-days: 30
+
+      # Branch pre-release on every feature-branch push (Manh 2026-12-04,
+      # Option A — branch previews now, unsigned builds): same pattern as
+      # TransPeek's test.yml, but the version is parsed from
+      # SeekZip.xcodeproj/project.pbxproj (the single source of truth).
+      # The tag carries no branch name (Manh: "-branch is enough"), so the
+      # cleanup below filters by the branch each release targets
+      # (target_commitish) — a build never deletes another branch's
+      # preview, or a -saved tag (they do not match the -branch pattern).
+      # --target is required: gh release create would otherwise target
+      # the default branch (main) instead of this branch. Only runs on
+      # pushes to feature/** — never on main, never on pull_request
+      # events. The build is ad-hoc signed (see above), NOT notarised —
+      # for testing only.
+      - name: Copy zip for the branch pre-release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')
+        run: cp SeekZip-macOS.zip "SeekZip-macOS-${{ github.run_number }}-branch.zip"
+
+      # Re-run safe following the TransPeek pattern (delete-tag-then-create).
+      - name: Publish branch pre-release (direct download, keep only the newest of this branch)
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Single source of truth: MARKETING_VERSION in SeekZip.xcodeproj/project.pbxproj.
+          MARKETING_VERSION=$(sed -n 's/^[[:space:]]*MARKETING_VERSION = \([0-9.]*\);.*/\1/p' SeekZip.xcodeproj/project.pbxproj | head -n 1)
+          # Escape dots for the regex below (0.2.0 -> 0[.]2[.]0).
+          ESCAPED_VERSION=$(printf '%s' "$MARKETING_VERSION" | sed 's/\./[.]/g')
+          tag="v${MARKETING_VERSION}.${{ github.run_number }}-branch"
+          zip="SeekZip-macOS-${{ github.run_number }}-branch.zip"
+          gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$tag" --target "${{ github.ref_name }}" --prerelease --title "SeekZip branch preview — CI #${{ github.run_number }}" --notes "Preview build from CI run #${{ github.run_number }} on branch ${{ github.ref_name }} (commit ${{ github.sha }}). Ad-hoc signed, not notarised - for testing only, not a stable release. Download the .zip, unzip, and open SeekZip.app." "$zip"
+          old=$(gh api "repos/${{ github.repository }}/releases?per_page=100" | jq -r --arg pat "^v${ESCAPED_VERSION}[.][0-9]+-branch$" --arg branch "${{ github.ref_name }}" '[.[] | select(.prerelease and (.tag_name | test($pat)) and (.target_commitish == $branch))] | sort_by(.created_at) | reverse | .[1:] | .[].tag_name')
+          for t in $old; do echo "Deleting old branch pre-release $t"; gh release delete "$t" --yes --cleanup-tag; done
