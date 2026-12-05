@@ -3,7 +3,9 @@ name: CI
 # full test results are kept while compile noise is dropped. Do NOT filter
 # logs to errors only: failing tests show as "recorded an issue" lines, not
 # "error" lines, and warnings can be clues.
-# Feature-branch pushes that go green publish their own pre-release
+# Feature-branch pushes publish their own pre-release only when
+# PUBLISH_BRANCH_PREVIEW is 'true' (default OFF) — see the env block
+# below. When OFF, branches only upload the Actions artifact.
 # (tag v<MARKETING_VERSION>.<run>-branch, e.g. v0.2.0.123-branch) so the
 # zip is on the Releases page — see the build-app job below. A later
 # build only deletes older previews of ITS OWN branch (filtered by the
@@ -29,7 +31,14 @@ on:
 # `gh release create` needs contents: write (same as TransPeek test.yml).
 permissions:
   contents: write
-      
+
+# Branch pre-release on/off switch (Manh 2026-12-05)
+# 'true' = feature-branch pushes publish a branch pre-release (direct download, no login needed).
+# 'false' = branches only upload the Actions artifact (login needed). Default is OFF:
+# the Mac is logged in to GitHub, so the artifact can be downloaded from the Actions run.
+env:
+  PUBLISH_BRANCH_PREVIEW: 'false'
+
 jobs:
   build-and-test:
     # Apple Silicon runner — matches the app's target platform.
@@ -143,12 +152,12 @@ jobs:
       # events. The build is ad-hoc signed (see above), NOT notarised —
       # for testing only.
       - name: Copy zip for the branch pre-release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')
+        if: env.PUBLISH_BRANCH_PREVIEW == 'true' && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')
         run: cp SeekZip-macOS.zip "SeekZip-macOS-${{ github.run_number }}-branch.zip"
 
       # Re-run safe following the TransPeek pattern (delete-tag-then-create).
       - name: Publish branch pre-release (direct download, keep only the newest of this branch)
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')
+        if: env.PUBLISH_BRANCH_PREVIEW == 'true' && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
