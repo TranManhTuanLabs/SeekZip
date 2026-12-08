@@ -60,6 +60,25 @@ the next agent's context starts here.
   queue panel in `Sources/SeekZipApp/` as code only (uncompiled until
   M7). 44 unit tests pass (14 new). Passwords are kept in memory only
   and never written to the queue file.
+- **Post-M7 done (2026-11-08–11, was missing from this section until 2026-12-09):**
+  CI repair (NFD filename bug fixed via `@listfile`, `JobControl` launch guard,
+  `big.zip` fixture; 102 tests), app completion batch (menu bar, New Archive,
+  password prompt, drag-drop, sort, double-click opens; 104 tests), drag-out +
+  Quick Look + chunked open, polish batches (xcbeautify, tooltips, drag preview
+  chip, pipefail fix for a false-green artifact), hover/click fixes (hover-select
+  removed, hover border removed outright), Settings redesign + About tab + build
+  stamp (later replaced by "Build CI #<run number>"), Finder context menu —
+  all 8 items ticked by Manh (Open/Extract/Test for archives, Add to 7z/zip for
+  files, App Group handoff `pending-create.json`, Settings → Finder tab),
+  honest benchmark vs raw 7zz (core matches 7-Zip, byte-identical output),
+  Core + Finder batch (compression presets incl. level 5 default, extract
+  staging, PATH engine lookup, progressive listing; commit `2cd86fcf`,
+  2026-11-10). **108 unit tests pass (local `swift test`, 2026-11-11). No code
+  changes since 2026-11-10** — all later commits (to 2026-12-05) are
+  docs/workflow only (AGENTS.md rules, `[build-app]` gate removed, branch
+  pre-releases OFF by default). Full log: `docs/TIMELOG.md`. Status snapshot:
+  `docs/PROJECT_STATE.md`; work queue: `docs/TASK_QUEUE.md`; roadmap:
+  `docs/MASTER_PLAN.md`.
 - **M5 done**: create/edit polish — `SevenZipEngine.addEntries` /
   `removeEntries` / `renameEntries` (ZIP/7z/TAR add+delete via `7zz a/d`,
   rename via `7zz rn` for ZIP/7z only; TAR rename fails clearly with a
@@ -132,9 +151,9 @@ the next agent's context starts here.
 
 ## 3. Resume workflow (any agent, in order)
 
-1. Read `README.md`, `SPEC.md`, `docs/ARCHITECTURE.md`, this file, and
-   `docs/TEST-MATRIX.md`. Skim `docs/REFERENCE.md` before touching the
-   engine or parser.
+1. Read `README.md`, `SPEC.md`, `docs/ARCHITECTURE.md`, this file,
+   `docs/PROJECT_STATE.md`, `docs/TASK_QUEUE.md` and `docs/TEST-MATRIX.md`.
+   Skim `docs/REFERENCE.md` before touching the engine or parser.
 2. `git log --oneline -5` and `git status` — know the last verified state.
 3. Reproduce the baseline: `swift build && swift test`, then the CLI
    smoke test from BUILD_FROM_ZERO §6–7. Do not start new work on a red
@@ -216,6 +235,9 @@ versions disagree.
 
 ## 8. Open questions for the owner
 
-- GitHub repo location/account for CI (CI workflow is ready to run).
 - Distribution: GitHub Releases + Homebrew first, Mac App Store later?
   (Sandboxing affects engine bundling and file access.)
+- Premium cut list: which features does the full redesign keep vs cut?
+  (Proposal sent 2026-11-14; Manh has not replied.)
+- ~~GitHub repo location/account for CI~~ — closed: the repo is
+  `TranManhTuanLabs/SeekZip` and CI has run since M1.

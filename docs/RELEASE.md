@@ -8,8 +8,8 @@ steps 3–5 are the first build, steps 6–8 are the release itself.
 
 Verified on CI (macOS 15 runner, 2026-11-08):
 
-- `swift build` + `swift test` green (104 tests), and the Xcode
-  project builds unsigned via `xcodebuild` (Debug in
+- `swift build` + `swift test` green (108 tests, as of 2026-11-11; no code
+  changes since), and the Xcode project builds unsigned via `xcodebuild` (Debug in
   `build-and-test`, Release in the `build-app` job, which runs on
   every code push since 2026-11-18 — no more `[build-app]` gate) —
   the GUI (`Sources/SeekZipApp`) compiles on CI. The `build-app`

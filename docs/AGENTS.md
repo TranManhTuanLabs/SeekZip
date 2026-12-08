@@ -82,3 +82,26 @@
 - Bài học (bug che loa panel TransPeek-Windows #149→#164, 17–22/11): mò số (nâng min card 150→218, 6 vòng) + đoán nguyên nhân bằng trí nhớ không sửa được bug — mỗi lần đoán sai tốn 1 run CI + 1 lượt test của Manh. Chỉ khi có log số thật (outer/client/min/baseline) mới biết đúng chỗ thiếu.
 - Quy tắc: một bug mà sửa 2–3 lần vẫn không ra thì DỪNG đoán — làm luôn: (1) bộ test (test hồi quy cho logic trong Core; logic chỉ có ở UI thì checklist test tay rõ ràng); (2) bộ ghi log (log số thật/trạng thái thật tại chỗ lỗi, ghi vào file log có đường mở từ tray/menu, không log bằng trí nhớ); (3) sự kiện bắt lỗi (log + toast/crash log khi lỗi xảy ra, để lần sau có bằng chứng ngay); (4) ghi docs liên quan (nguyên nhân, giả thuyết đã bác, bằng chứng, hướng sửa — vào doc tính năng + TASK_QUEUE + CHANGELOG).
 - Áp dụng mọi repo (Manh 22/11/2026): rule này có trong AGENTS.md của TransPeek (mac), TransPeek-Windows, SeekZip + AGENTS.md chung của Muse — agent mới vào repo nào cũng đọc được ngay, không học lại từ đầu.
+
+## 11. Doc trạng thái cập nhật cùng đợt với việc — không để cũ (Manh 09/12/2026, áp dụng mọi repo)
+
+- **Bài học (TransPeek mac):** quy tắc "docs cập nhật theo sát dự án" (17/11) chỉ
+  được áp cho doc tính năng + workflow — còn doc trạng thái không ai đụng nên cũ
+  lặng (TASK_QUEUE + MASTER_PLAN của mac vẫn ghi v0.1.10/CI341 trong khi dự án
+  đã tới v0.1.17). Không CI nào kiểm tra doc. SeekZip cũng vậy: `docs/HANDOFF.md`
+  §2 dừng ở M7 (101 tests, 07/11) trong khi code đã lên 108 tests (11/11) và
+  workflow/docs đã đổi nhiều lần tới 05/12.
+- **Quy tắc:** sau mỗi lần release (đổi version), xong 1 milestone, hoặc gộp 1 PR
+  lên main, cập nhật NGAY trong cùng đợt: `TASK_QUEUE.md` (việc xong sang ĐÃ ĐÓNG),
+  `MASTER_PLAN.md` (version + lộ trình), `PROJECT_STATE.md`, `AI_CONTEXT.md`
+  (dòng version + quyết định đã chốt), và `HANDOFF.md` §2 (đây là doc trạng thái
+  chính của SeekZip — agent mới đọc nó đầu tiên). "Xong việc" = code + doc trạng
+  thái đều xong.
+- **Đổi kiến trúc / spec / UI-UX thì cập nhật doc liên quan theo cùng đợt:**
+  đổi kiến trúc → `ARCHITECTURE.md`; đổi spec/quyết định → doc tính năng +
+  `SPEC.md`/`MASTER_PLAN.md`; đổi UI/UX → doc UX + link lại nếu thêm doc mới.
+- **Khi Manh hỏi về trạng thái** ("có cái này không?", "làm tới đâu rồi?", "cái này
+  xong chưa?"): ĐỌC doc trạng thái trong repo TRƯỚC (`HANDOFF.md` §2 /
+  `PROJECT_STATE.md` / `TASK_QUEUE.md` / `MASTER_PLAN.md`), rồi mới trả lời theo
+  những gì doc ghi. Nếu doc và trí nhớ lệch nhau thì NÓI RÕ là lệch + sửa doc ngay
+  — không trả lời từ trí nhớ rồi để doc cũ tiếp.
