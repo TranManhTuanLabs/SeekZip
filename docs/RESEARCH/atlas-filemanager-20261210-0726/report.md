@@ -215,6 +215,46 @@ The 50¢ fixed fee is the problem at a low price, not the 5%: at $3.80 it alone 
 ### 7.3 What "yes, use Polar" would take (no account created yet)
 
 1. Create a Polar account + product "TransPeek Pro" (one-time purchase) with a license-key benefit, activation limit = number of machines (Atlas: 5).
+
+## 8. Archive engine vs 7zz — Atlas is weaker (added 2026-12-10)
+
+> Researched 2026-12-10 to answer Manh's question "does Atlas use an engine as strong as our 7zz?" Sources: Atlas repo source read directly (commit `7f99acd`): workspace + atlas-core `Cargo.toml`, `crates/atlas-core/src/fs/archive/{mod,zip,tar,sevenz,rar}_backend.rs`, `fs/compress.rs`, `convert/{catalog,tools,process,native}.rs`, `README.md`.
+
+**Verdict: no.** Atlas is not trying to be an archiver. Its archive support is "open an archive as a folder to browse/extract"; compression is plain ZIP only. The one place with 7zz-class power is that it **borrows the user's own installed 7-Zip**.
+
+### 8.1 What Atlas uses (verified in code)
+
+Read path — a read-only VFS layer, `crates/atlas-core/src/fs/archive/` (trait `ArchiveProvider`: list / read / extract, `write: false` by default):
+
+| Format | Library | Read | Write |
+|---|---|---|---|
+| ZIP (.zip/.jar/.war/.ear) | crate `zip` 2 (pure Rust) | Yes | Only plain ZIP Deflate |
+| TAR (.tar/.tgz/.tbz2/.txz) | `tar` 0.4 + flate2 / bzip2 / xz2 | Yes | Only repack tar/tar.gz |
+| 7z (.7z/.cb7) | `sevenz-rust2` 0.21.0 (pure Rust) | Yes, incl. AES password read | **No** |
+| RAR (.rar/.cbr) | Shells out to `UnRAR.exe` CLI (bundled next to exe → `C:\Program Files\WinRAR\UnRAR.exe` → PATH) | Yes; encrypted files are blocked outright (`PasswordRequired`, no password prompt) | No (RAR is proprietary; only WinRAR creates it) |
+| .tar.zst | — | **Not supported**, polite error | — |
+| ISO | README claims "browse inside ISO" but **no backend exists in code** (`archive_format`/`is_archive_extension` do not accept .iso) — the README claim does not match the code | — | — |
+
+Create path — only two, both weak:
+- `fs/compress.rs`: creates ZIP only, plain Deflate (`zip::CompressionMethod::Deflated`), no encryption.
+- `convert/native.rs` `archive()`: repacks zip/tar.* → zip/tar/tar.gz by streaming directly, without extracting to disk (a good trick) — still only Deflate/gzip.
+
+**Creating 7z borrows the user's 7-Zip:** `convert/catalog.rs:383-387` routes archive → 7z (and repacking rar/7z/cab/iso) to `external(Tool::SevenZip)`, i.e. it shells out to a `7z` binary the user installed (PATH + `Program Files\7-Zip` + `Atlas\tools`). Not installed → error "7-Zip is unavailable". **Atlas bundles no 7zz, no 7z.dll — its 7z power is Igor Pavlov's 7-Zip, installed separately.**
+
+C/C++ libraries: only helper codecs — `bzip2` with `static` feature (embeds bzip2-sys, C code) and `xz2` static (embeds liblzma, C code); flate2 defaults to miniz_oxide pure Rust (inferred from the crate's default). The `unrar` crate is vendored but imported and unused (`use unrar as _;`) — dead code; RAR really goes through UnRAR.exe.
+
+**Missing:** multi-volume (no code path; the `zip` crate does not support split either), creating 7z solid/LZMA2, any compression benchmarks (Atlas's published numbers cover folder opening, startup, and file copy only).
+
+### 8.2 Vs 7zz (SeekZip's engine)
+
+7zz is a **full archiver**: creates 7z with LZMA/LZMA2 + solid + AES-256 + BCJ filters, reads RAR/RAR5 with built-in code, supports multi-volume, and SeekZip bundles it so it works with nothing for the user to install. Atlas is the opposite: it reads 7z (via `sevenz-rust2` — which by its own docs.rs *does* support LZMA/LZMA2/solid/AES compression, but Atlas only uses the read path), creates only ZIP/Deflate, and pushes all heavy 7z work to an external 7-Zip. Short version: **on compression, Atlas is a class below 7zz — ZIP Deflate vs 7z/LZMA2 is a different league; on browsing/extracting archives inside a file manager it is good enough and well done.** SeekZip has nothing to learn about the engine here — 7zz remains the right choice.
+
+### 8.3 What SeekZip *should* copy from Atlas (integration, not engine)
+
+- **Archive-as-folder VFS**: parse the central directory once, index by folder, `list()` afterwards is O(entries in folder) with no disk touch — opening an archive feels instant.
+- **BombGuard** (`bomb_guard.rs`): anti-zip-bomb limits — max 200,000 entries, 50 GiB total, 200× compression ratio, 48 levels deep. Worth copying straight into SeekZip.
+- **Stream repack** (no extract to disk) when converting between zip/tar/tar.gz.
+- **Honesty about limits**: unsupported formats get a clear message ("zstd tar archives are not supported yet"), encrypted files show a locked state instead of crashing; and a clean split between the native read path and the external-tool fallback (7-Zip) for the rest.
 2. Copy Atlas's edition pattern (§2.2): build-time `free` baseline + runtime entitlement checked against Polar's public customer-portal endpoints, 14-day offline grace, `license.json` write-then-rename.
 3. In-app activation UX: copy key → command palette / Settings → Activate; Deactivate frees the slot. Two sentences on the download page, as Atlas does.
 4. Start the account review early (up to 14 days) and test the whole flow in Polar's sandbox before launch.
