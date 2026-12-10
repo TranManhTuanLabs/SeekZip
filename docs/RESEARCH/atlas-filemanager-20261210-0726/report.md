@@ -284,6 +284,30 @@ Dark near-black + one orange accent ("Atlas Ember"), thin borders, ~8–10px rad
 - **The website should mirror the README flow** (hero → one feature per screen → proof numbers → one paid tier → FAQ), not be a separate story.
 - **UI tokens first**: adopt the dark + one-accent token system and the sidebar/command-palette patterns as the reference for SeekZip's UI work — cross-check against the existing UI-redesign report (`docs/RESEARCH/seekzip-ui-redesign-apple-style-20261111-1547/report.md`), whose direction still stands (minimal main UI; full redesign on a separate Premium branch).
 - **Not verified**: whether the Atlas *app* has an in-app first-run onboarding tour — no onboarding screen appears in the README, the website, or the 4 screenshots viewed for §4. If Manh meant an in-app tour rather than the README/website introduction, that still needs a live look at the app.
+
+### 9.4 The in-app onboarding guide — 11 interactive topics (verified 2026-12-10, Manh confirmed this is the screen he meant)
+
+> Source: `crates/atlas-ui/src/ui/overlays/guide.rs` (`static TOPICS: [Topic; 11]`) and `getting_started.rs`, read directly; all titles/leads/steps below are the English locale strings (`locales/en.yml`, `guide_*`).
+
+Atlas opens with a 3-step Getting Started pass — (1) Welcome: "Make Atlas yours." + profile name + 4 bento cards (Profile-ready workspace, Command palette first, Starter extensions, Desktop integrations); (2) Theme: "Choose your look." (pick a theme + icon theme, changeable later); (3) Workspace: "Tune the file manager." (view style, sidebar, preview panel, hidden files; "Nothing here is permanent."). Its last button is "Continue with tutorial", which opens the **Atlas guide**: 11 topics, each with a title, a one-line lead, and 2–3 steps. The guide is also reopenable from the command palette ("Getting Started").
+
+| # | Topic | What it teaches (steps) |
+|---|---|---|
+| 1 | Find anything fast (Goto) | Open Goto with the shortcut; type a name, click a result or press Enter |
+| 2 | Do anything (command palette) | Open the palette; type a word, press Enter |
+| 3 | Change how files look (views) | Click a view button; group by type; show the preview panel |
+| 4 | Work in two places (panes) | Split the window; open a new tab; close the extra pane |
+| 5 | Convert a file | Click a file to select it; open Convert |
+| 6 | See what fills your disk (analyze) | Right-click a drive in the sidebar; "Analyze and free space" |
+| 7 | Protect a folder (vault) | Right-click the folder; "Protect with password"; unlock the same way |
+| 8 | Organize with tags | Create a tag; add it to a file; click the tag to see its files |
+| 9 | Use your cloud | Open "Network" in the sidebar; "Add cloud drive"; sign in |
+| 10 | Make Atlas yours (themes) | Open Settings; click a theme; optional: download an icon theme |
+| 11 | Add extensions | Open Extension Manager; install from Marketplace or from a file; enable it |
+
+**How it works (verified in code) — this is the part worth copying:** the guide is *interactive, not a slideshow*. Each step is either a watched action (the app observes state and the action that caused it — e.g. it notices the Goto bar actually opened, or a pane actually split) or a read-only step (vault/cloud: just read). Its rule is stated in the UI: "Do each step your way: shortcut, menu or mouse. Atlas notices." — "Your turn. This moves on by itself." When the user performs the step by any route, the guide advances automatically; Skip/Next and a coach overlay (highlighting the target control) are available. It ends with "Well done!" + Finish.
+
+**What SeekZip should take:** a first-run flow in the same two layers — (a) a short setup pass (profile/theme/tools, everything changeable later, Skip always available), then (b) an interactive guide over the ~11 things that make the app worth using, where each step is *done for real* in the app rather than read on a slide. For SeekZip the 11 topics would be its own core actions (open archive, extract, preview/Quick Look, create ZIP/7z, encrypt, split, browse in archive, search, drag-and-drop, settings, Premium). Order them by what a new user needs first, not by feature importance to the developer.
 2. Copy Atlas's edition pattern (§2.2): build-time `free` baseline + runtime entitlement checked against Polar's public customer-portal endpoints, 14-day offline grace, `license.json` write-then-rename.
 3. In-app activation UX: copy key → command palette / Settings → Activate; Deactivate frees the slot. Two sentences on the download page, as Atlas does.
 4. Start the account review early (up to 14 days) and test the whole flow in Polar's sandbox before launch.

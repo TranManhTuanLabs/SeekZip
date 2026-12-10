@@ -58,7 +58,9 @@
   50 GiB cap — it would block 100 GB+ game archives) and archive-as-folder
   VFS instead. §9 (added 2026-12-10): the README/website introduction flow
   (hero → teaser → proof numbers → features → install → shortcuts) and the
-  UI/UX as the reference for SeekZip.
+  UI/UX as the reference for SeekZip. §9.4 (verified 2026-12-10): the
+  in-app onboarding guide — 3-step Getting Started + 11 interactive
+  topics that auto-advance when the user does the step for real.
   See [report](atlas-filemanager-20261210-0726/report.md).
 
 ## Links
