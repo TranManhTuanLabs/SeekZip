@@ -257,6 +257,33 @@ C/C++ libraries: only helper codecs — `bzip2` with `static` feature (embeds bz
 - **Honesty about limits**: unsupported formats get a clear message ("zstd tar archives are not supported yet"), encrypted files show a locked state instead of crashing; and a clean split between the native read path and the external-tool fallback (7-Zip) for the rest.
 
 Game archives in practice (for the BombGuard numbers above): GTA IV/V game data is **RPF** (RAGE Package File, proprietary, AES-encrypted — openable only by tools like OpenIV/CodeWalker, not by 7-Zip or SeekZip). What SeekZip users actually open for games is ISO disc images (7z reads ISO) and split repack archives (`.part1.rar` / `.001` — 7z handles them), whose unpacked total can exceed 100 GB. GTA VI has no PC version yet.
+
+## 9. First impression: the introduction + UI/UX as a reference for SeekZip (added 2026-12-10, Manh's note)
+
+> Manh: Atlas's opening introduction / user guide and its UI/UX are both worth referencing for SeekZip. Verified from the README (commit `7f99acd`, 255 lines) and the homepage (fetched 2026-12-10). No separate "Getting Started" doc exists — the README itself *is* the introduction and usage guide.
+
+### 9.1 The introduction flow (README + website, same order)
+
+The README introduces the app and teaches its use in one scroll, and the website mirrors the same order:
+
+1. **Hero** — full-width app screenshot, one-line tagline ("The file manager at the speed of thought."), one-line description, download links (Store / Linux / Website / Benchmarks / Discord), language switcher (10 languages).
+2. **Teaser** — a 2:28 video with sound (1080p60 MP4) embedded right under the hero.
+3. **Performance first** — the speed claim comes before the feature list: benchmark table vs Explorer with methodology (hardware, medians, run counts) in a collapsible detail block.
+4. **Features, each with a screenshot** — one idea per block (tabs/splits, fuzzy search, command palette, conversion, views, Drop Zone, archives, disk analyzer, cloud, vaults), short headline + one line + image.
+5. **Install** — Store first, then Linux package managers, then AUR; one command per path.
+6. **Keyboard Shortcuts table** — every shortcut listed, with the note that all of them are searchable and remappable in Settings.
+7. **Build from Source / Project Layout / Contributing / License** — for developers, after the user-facing part.
+
+### 9.2 UI/UX (already documented in §4–§5, flagged here as the reference)
+
+Dark near-black + one orange accent ("Atlas Ember"), thin borders, ~8–10px radii; sidebar in sections (Places / Bookmarks / Drives with free-space bars / Network) + Drop Zone; command palette (`Ctrl+Shift+P`) with hover preview cards; radial pie menu for conversion; searchable settings with hover description cards; every shortcut searchable and remappable. See §4 for the observed tokens/layout and §5.1 for the copy table.
+
+### 9.3 What SeekZip should take from this
+
+- **Restructure SeekZip's README in the same order**: hero screenshot → short teaser video → proof numbers (the 7-Zip-parity benchmarks, with methodology) *before* the feature list → features with screenshots → install → shortcuts. A new user should learn what it is, why it is fast, what it does, and how to use it without leaving the README.
+- **The website should mirror the README flow** (hero → one feature per screen → proof numbers → one paid tier → FAQ), not be a separate story.
+- **UI tokens first**: adopt the dark + one-accent token system and the sidebar/command-palette patterns as the reference for SeekZip's UI work — cross-check against the existing UI-redesign report (`docs/RESEARCH/seekzip-ui-redesign-apple-style-20261111-1547/report.md`), whose direction still stands (minimal main UI; full redesign on a separate Premium branch).
+- **Not verified**: whether the Atlas *app* has an in-app first-run onboarding tour — no onboarding screen appears in the README, the website, or the 4 screenshots viewed for §4. If Manh meant an in-app tour rather than the README/website introduction, that still needs a live look at the app.
 2. Copy Atlas's edition pattern (§2.2): build-time `free` baseline + runtime entitlement checked against Polar's public customer-portal endpoints, 14-day offline grace, `license.json` write-then-rename.
 3. In-app activation UX: copy key → command palette / Settings → Activate; Deactivate frees the slot. Two sentences on the download page, as Atlas does.
 4. Start the account review early (up to 14 days) and test the whole flow in Polar's sandbox before launch.

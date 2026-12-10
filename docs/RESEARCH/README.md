@@ -56,7 +56,9 @@
   crates, creates only plain ZIP, and shells out to the user's own 7-Zip
   for 7z — 7zz stays the right engine; copy its BombGuard pattern (not its
   50 GiB cap — it would block 100 GB+ game archives) and archive-as-folder
-  VFS instead.
+  VFS instead. §9 (added 2026-12-10): the README/website introduction flow
+  (hero → teaser → proof numbers → features → install → shortcuts) and the
+  UI/UX as the reference for SeekZip.
   See [report](atlas-filemanager-20261210-0726/report.md).
 
 ## Links
