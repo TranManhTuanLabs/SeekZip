@@ -43,6 +43,16 @@
   redesign moves to a separate branch (planned Premium, possibly free).**
   Do not use this report's phase plan as the implementation plan for main.
   See [report](seekzip-ui-redesign-apple-style-20261111-1547/report.md).
+- **`atlas-filemanager-20261210-0726/`** (2026-12-10, English) —
+  Atlas File Manager (Windows/Linux, Rust + GPUI, AGPL-3.0): free forever
+  with no account, one-time $13.99 Founding License sold via Polar license
+  keys. Its Pro gating — compile-time `free` build flag + runtime
+  entitlement, soft limits that never lock away existing data — is the
+  complete pattern for TransPeek Pro / SeekZip Premium. UI lessons: dark
+  theme + one orange accent, command palette, radial converter, searchable
+  settings, hover preview cards. Website lessons: proof numbers with
+  methodology + objection-handling FAQ + one paid tier.
+  See [report](atlas-filemanager-20261210-0726/report.md).
 
 ## Links
 
