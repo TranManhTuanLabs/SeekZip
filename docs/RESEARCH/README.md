@@ -54,8 +54,9 @@
   methodology + objection-handling FAQ + one paid tier. Archive-engine
   comparison vs 7zz added 2026-12-10 (§8): Atlas reads via pure-Rust
   crates, creates only plain ZIP, and shells out to the user's own 7-Zip
-  for 7z — 7zz stays the right engine; copy its BombGuard limits and
-  archive-as-folder VFS instead.
+  for 7z — 7zz stays the right engine; copy its BombGuard pattern (not its
+  50 GiB cap — it would block 100 GB+ game archives) and archive-as-folder
+  VFS instead.
   See [report](atlas-filemanager-20261210-0726/report.md).
 
 ## Links

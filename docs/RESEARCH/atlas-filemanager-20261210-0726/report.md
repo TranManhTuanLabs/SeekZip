@@ -252,9 +252,11 @@ C/C++ libraries: only helper codecs — `bzip2` with `static` feature (embeds bz
 ### 8.3 What SeekZip *should* copy from Atlas (integration, not engine)
 
 - **Archive-as-folder VFS**: parse the central directory once, index by folder, `list()` afterwards is O(entries in folder) with no disk touch — opening an archive feels instant.
-- **BombGuard** (`bomb_guard.rs`): anti-zip-bomb limits — max 200,000 entries, 50 GiB total, 200× compression ratio, 48 levels deep. Worth copying straight into SeekZip.
+- **BombGuard** (`bomb_guard.rs`): anti-zip-bomb limits — max 200,000 entries, 50 GiB total, 200× compression ratio, 48 levels deep. Copy the *pattern*, not Atlas's numbers: the 200× ratio check is the real bomb detector (legit game data is already compressed, ratio ~1–2×, so it passes), but the 50 GiB total cap would block a legit 100–200 GB game archive — e.g. a FitGirl repack unpacking to 100 GB+. SeekZip needs tiered limits: block on ratio/depth, warn-and-confirm (or a much higher, configurable cap) on total size, so large legit archives still open. (Corrected 2026-12-10 after Manh's question about GTA-sized archives.)
 - **Stream repack** (no extract to disk) when converting between zip/tar/tar.gz.
 - **Honesty about limits**: unsupported formats get a clear message ("zstd tar archives are not supported yet"), encrypted files show a locked state instead of crashing; and a clean split between the native read path and the external-tool fallback (7-Zip) for the rest.
+
+Game archives in practice (for the BombGuard numbers above): GTA IV/V game data is **RPF** (RAGE Package File, proprietary, AES-encrypted — openable only by tools like OpenIV/CodeWalker, not by 7-Zip or SeekZip). What SeekZip users actually open for games is ISO disc images (7z reads ISO) and split repack archives (`.part1.rar` / `.001` — 7z handles them), whose unpacked total can exceed 100 GB. GTA VI has no PC version yet.
 2. Copy Atlas's edition pattern (§2.2): build-time `free` baseline + runtime entitlement checked against Polar's public customer-portal endpoints, 14-day offline grace, `license.json` write-then-rename.
 3. In-app activation UX: copy key → command palette / Settings → Activate; Deactivate frees the slot. Two sentences on the download page, as Atlas does.
 4. Start the account review early (up to 14 days) and test the whole flow in Polar's sandbox before launch.
