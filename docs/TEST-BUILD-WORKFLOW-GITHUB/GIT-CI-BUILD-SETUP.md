@@ -185,7 +185,7 @@ Job `build-app` (`needs: build-and-test`, `runs-on: macos-15`):
 1. Checkout.
 2. Install 7-Zip engine (`brew install sevenzip unar xcbeautify`).
 3. Stage engines into `build/Helpers` (`bash scripts/package-engines.sh`
-   — bundles the official macOS arm64 `7zz` 26.05 + `License.txt`,
+   — bundles the official macOS arm64 `7zz` 26.06 + `License.txt`,
    SHA-256 pinned; never download the engine from third-party mirrors).
 4. Build app, Release, unsigned: `xcodebuild -project SeekZip.xcodeproj
    -scheme SeekZip -configuration Release build

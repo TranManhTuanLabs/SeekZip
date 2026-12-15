@@ -164,9 +164,40 @@ final class EngineSettings: ObservableObject {
 /// override — follow the default".
 struct EngineSettingsView: View {
     @ObservedObject var settings: EngineSettings
+    // Bundled engine version + latest-release check state.
+    @State private var bundledVersion: String?
+    @State private var checkResult: String?
+    @State private var checkIsUpdate = false
+    @State private var checking = false
 
     var body: some View {
         Form {
+            Section("Engine version") {
+                HStack {
+                    Text("Bundled 7-Zip engine")
+                    Spacer()
+                    Text(bundledVersion ?? "—")
+                        .foregroundStyle(.secondary)
+                }
+                HStack {
+                    Button("Check for new engine version") { checkLatest() }
+                        .disabled(checking)
+                    if checking { ProgressView().controlSize(.small) }
+                    Spacer()
+                    // Manual check: the official release list in the browser.
+                    Button("View 7-Zip releases") {
+                        NSWorkspace.shared.open(URL(string: "https://github.com/ip7z/7zip/releases")!)
+                    }
+                }
+                if let checkResult {
+                    Text(checkResult)
+                        .font(.caption)
+                        .foregroundStyle(checkIsUpdate ? .orange : .secondary)
+                }
+                Text("Engine updates ship with SeekZip updates — SeekZip never downloads engine code by itself.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section("Default engine") {
                 Picker("Engine", selection: $settings.defaultEngine) {
                     Text("Automatic (7zz first, XAD fallback)").tag(EngineSelection.auto)
@@ -189,6 +220,54 @@ struct EngineSettingsView: View {
                 Button("Reset overrides") { settings.formatOverrides = [:] }
             }
         }
+        .onAppear { probeBundledVersion() }
+    }
+
+    /// Probe the bundled 7zz version off the main thread.
+    private func probeBundledVersion() {
+        guard bundledVersion == nil else { return }
+        Task.detached(priority: .utility) {
+            let engine = try? SevenZipEngine()
+            let version = engine?.engineVersion()
+            await MainActor.run { bundledVersion = version ?? "Unknown" }
+        }
+    }
+
+    /// Check the latest 7-Zip release and compare with the bundled
+    /// engine. Read-only: nothing is downloaded or installed.
+    private func checkLatest() {
+        checking = true
+        checkResult = nil
+        Task {
+            let latest = await Self.fetchLatestEngineVersion()
+            await MainActor.run {
+                checking = false
+                guard let latest else {
+                    checkIsUpdate = false
+                    checkResult = "Could not check for a new engine version. Check your connection and try again."
+                    return
+                }
+                if let bundledVersion, EngineVersion.isNewer(latest, than: bundledVersion) {
+                    checkIsUpdate = true
+                    checkResult = "7-Zip \(latest) is available (bundled: \(bundledVersion)). It will arrive with a SeekZip update — update SeekZip to get the new engine."
+                } else {
+                    checkIsUpdate = false
+                    checkResult = "The bundled engine is up to date (latest 7-Zip release: \(latest))."
+                }
+            }
+        }
+    }
+
+    /// Latest 7-Zip release tag from the official ip7z GitHub repo.
+    private static func fetchLatestEngineVersion() async -> String? {
+        guard let url = URL(string: "https://api.github.com/repos/ip7z/7zip/releases/latest") else { return nil }
+        var request = URLRequest(url: url)
+        request.setValue("SeekZip", forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = 15
+        guard let (data, _) = try? await URLSession.shared.data(for: request),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tag = json["tag_name"] as? String else { return nil }
+        return tag
     }
 
     private func binding(for format: String) -> Binding<EngineID?> {

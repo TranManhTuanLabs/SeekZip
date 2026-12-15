@@ -4,7 +4,7 @@
 #
 #   ./scripts/package-engines.sh [--out DIR] [--force]
 #
-# Downloads the pinned 7-Zip 26.05 macOS console tarball, verifies its
+# Downloads the pinned 7-Zip 26.06 macOS console tarball, verifies its
 # SHA-256, and copies 7zz + License.txt into <out>/ (default
 # build/Helpers, next to the Xcode project). Then stages lsar/unar
 # (The Unarchiver's command-line tools, the XAD engine): from Homebrew
@@ -19,12 +19,17 @@
 # clear message instead of failing obscurely.
 set -euo pipefail
 
-SEVENZIP_VERSION="26.05"
-SEVENZIP_URL="https://github.com/ip7z/7zip/releases/download/26.05/7z2605-mac.tar.xz"
-# Pinned checksum, verified 2026-11-07 by downloading the tarball and
-# running sha256sum on it (1,868,068 bytes; contains a universal
-# x86_64+arm64 7zz, License.txt, readme.txt, History.txt, MANUAL/).
-SEVENZIP_SHA256="12ef6830317743cfd3f0ab1724bde43fcc270d8b6d8564f8c12c2a2b7f993570"
+SEVENZIP_VERSION="26.06"
+SEVENZIP_URL="https://github.com/ip7z/7zip/releases/download/26.06/7z2606-mac.tar.xz"
+# Pinned checksum, verified 2026-12-16 by downloading the tarball and
+# running sha256sum on it (965,712 bytes; contains an arm64 7zz,
+# License.txt, readme.txt, History.txt, MANUAL/). Cross-checked
+# against the SHA-256 published for this release file. 26.06 fixes
+# CVE-2026-149744 (CAB LZX decoder, ZDI-26-1267) present in 26.05.
+SEVENZIP_SHA256="b6f17920b4240940461dac8ef4009891881ac44d2a5ead625ede2ec8472185dd"
+# Tarball file name derived from the version (26.06 -> 7z2606-mac.tar.xz)
+# so a version bump only edits the three lines above.
+SEVENZIP_TARBALL="7z${SEVENZIP_VERSION//./}-mac.tar.xz"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/build/Helpers"
@@ -61,17 +66,17 @@ else
     TMP="$(mktemp -d)"
     trap 'rm -rf "$TMP"' EXIT
     echo "Downloading 7-Zip $SEVENZIP_VERSION for macOS..."
-    download "$SEVENZIP_URL" "$TMP/7z2605-mac.tar.xz"
+    download "$SEVENZIP_URL" "$TMP/$SEVENZIP_TARBALL"
     echo "Verifying SHA-256..."
-    ACTUAL="$(sha256_of "$TMP/7z2605-mac.tar.xz")"
+    ACTUAL="$(sha256_of "$TMP/$SEVENZIP_TARBALL")"
     if [ "$ACTUAL" != "$SEVENZIP_SHA256" ]; then
-        echo "SHA-256 MISMATCH for 7z2605-mac.tar.xz" >&2
+        echo "SHA-256 MISMATCH for $SEVENZIP_TARBALL" >&2
         echo "  expected: $SEVENZIP_SHA256" >&2
         echo "  actual:   $ACTUAL" >&2
         echo "Refusing to bundle an unverified engine binary." >&2
         exit 1
     fi
-    tar -xf "$TMP/7z2605-mac.tar.xz" -C "$TMP"
+    tar -xf "$TMP/$SEVENZIP_TARBALL" -C "$TMP"
     if [ ! -x "$TMP/7zz" ] || [ ! -f "$TMP/License.txt" ]; then
         echo "tarball did not contain 7zz + License.txt" >&2; exit 1
     fi

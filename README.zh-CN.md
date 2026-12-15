@@ -18,7 +18,7 @@
 未复制任何第三方应用代码。
 
 **采用真正的 7-Zip 引擎。**SeekZip 没有重新实现压缩：创建、解压、校验和列出
-归档都在官方 `7zz` 二进制文件（7-Zip 26.05，随应用打包）上运行。这与 Windows
+归档都在官方 `7zz` 二进制文件（7-Zip 26.06，随应用打包）上运行。这与 Windows
 版 7-Zip 使用的是同一引擎——在同一台机器上实测：从 150 MB 文本创建 7z 文件
 耗时 163.5 秒，而原生 `7zz` 为 158.2 秒，输出字节完全相同。强大来自 7-Zip，
 25 年久经验证；SeekZip 是围绕它打造的 macOS 原生应用。（XAD 引擎 `lsar`/`unar`
@@ -75,7 +75,7 @@ GUI 预览接线目前仅为代码，需待 M7 的 Xcode 工程。M4 已完成�
 macOS Keychain（另一通道为 `SEEKZIP_PASSWORD` 环境变量，绝不使用 `-p`
 参数）。GUI 编辑面板与 CRC 列目前仅为代码，需待 M7 的 Xcode 工程。M6 已完成：路由协议后的 XAD 备用引擎——带能力矩阵的 `ArchiveEngine`、`EngineRouter`（优先 7zz，失败或空列表时回退到 XAD；StuffIt/Zoo/ARC 等旧格式优先 XAD；加密 7z 始终使用 7zz）、经 `lsar`/`unar` 的 XAD 列表/解压/测试（仅解压，通过暂存目录解压故失败不留残余文件，恢复的文件名编码保留在条目元数据中）、CLI `--engine auto|7zz|xad` 与 `seekzip engines`、MCP 的 `engine` 参数与 `list_engines` 工具、GUI 引擎设置（目前仅为代码，需待 M7 的 Xcode 工程）。`seekzip list/test/extract` 会报告处理该归档的引擎。
 
-M7 已完成：扩展与打包——`SeekZip.xcodeproj`（应用 + Finder Sync + Quick Look 预览扩展，共享静态库 SeekZipCore，并通过 App Group 共享引擎设置）、由 `scripts/package-engines.sh` 准备的 7zz/lsar/unar 二进制文件（7-Zip 26.05，已固定 SHA-256）放入应用包的 `Resources/Helpers/` 并以 inherit entitlement 签名、`scripts/release.sh`（归档、Developer ID 导出、公证、装订、DMG/ZIP），以及 `packaging/homebrew/` 中的 Homebrew formula 与 cask（tap `TranManhTuanLabs/homebrew-seekzip`）。M6 遗留的 XAD 预览缺口已补上：预览仅支持 XAD 的归档中的条目时，会将该条目解压到临时目录再读取受限的头部（仍遵循 64 KB / 200 行规则）。GUI 仍需在装有完整 Xcode 的 Mac 上完成首次真实构建——见 `docs/RELEASE.md`。
+M7 已完成：扩展与打包——`SeekZip.xcodeproj`（应用 + Finder Sync + Quick Look 预览扩展，共享静态库 SeekZipCore，并通过 App Group 共享引擎设置）、由 `scripts/package-engines.sh` 准备的 7zz/lsar/unar 二进制文件（7-Zip 26.06，已固定 SHA-256）放入应用包的 `Resources/Helpers/` 并以 inherit entitlement 签名、`scripts/release.sh`（归档、Developer ID 导出、公证、装订、DMG/ZIP），以及 `packaging/homebrew/` 中的 Homebrew formula 与 cask（tap `TranManhTuanLabs/homebrew-seekzip`）。M6 遗留的 XAD 预览缺口已补上：预览仅支持 XAD 的归档中的条目时，会将该条目解压到临时目录再读取受限的头部（仍遵循 64 KB / 200 行规则）。GUI 仍需在装有完整 Xcode 的 Mac 上完成首次真实构建——见 `docs/RELEASE.md`。
 
 ## 构建（在 Mac 上）
 

@@ -20,7 +20,7 @@ projects (see `docs/REFERENCE.md`); no third-party app code is copied.
 
 **Powered by the real 7-Zip engine.** SeekZip does not reimplement
 compression: creating, extracting, testing and listing archives runs on
-the official `7zz` binary (7-Zip 26.05), bundled inside the app. It is
+the official `7zz` binary (7-Zip 26.06), bundled inside the app. It is
 the same engine 7-Zip runs on Windows — measured head-to-head on the
 same machine, creating a 7z from 150 MB of text took 163.5 s vs 158.2 s
 for raw `7zz`, with byte-identical output. The power is 7-Zip's, proven
@@ -93,7 +93,7 @@ handled the archive.
 M7 done: extensions & packaging — `SeekZip.xcodeproj` (app + Finder
 Sync + Quick Look preview extensions, sharing SeekZipCore as a static
 library and engine settings through an App Group), the 7zz/lsar/unar
-binaries staged by `scripts/package-engines.sh` (7-Zip 26.05,
+binaries staged by `scripts/package-engines.sh` (7-Zip 26.06,
 SHA-256-pinned) into the app bundle's `Resources/Helpers/` and signed
 with the inherit entitlement, `scripts/release.sh` (archive, Developer
 ID export, notarise, staple, DMG/ZIP), and Homebrew formula + cask in

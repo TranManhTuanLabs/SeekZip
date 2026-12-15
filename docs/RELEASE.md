@@ -16,7 +16,7 @@ Verified on CI (macOS 15 runner, 2026-11-08):
   job packages `SeekZip.app` with the engines bundled and uploads
   it as the `SeekZip-macOS` artifact, so the app can be tested
   without installing Xcode locally.
-- `scripts/package-engines.sh` downloads 7-Zip 26.05 and verifies
+- `scripts/package-engines.sh` downloads 7-Zip 26.06 and verifies
   its SHA-256; the CLI smoke path works (`seekzip engines`, clean
   exit codes).
 
@@ -143,7 +143,7 @@ DEVELOPER_TEAM_ID=<Team ID> ./scripts/release.sh
 ```
 
 What it does: stages the engines (`scripts/package-engines.sh`,
-7-Zip 26.05 SHA-256-checked, `brew install unar` for lsar/unar),
+7-Zip 26.06 SHA-256-checked, `brew install unar` for lsar/unar),
 archives with Xcode, exports a Developer ID app, builds the DMG +
 ZIP, notarises with `notarytool` (profile `seekzip-notary`), staples
 the ticket to the app and the DMG, and runs `spctl --assess` +

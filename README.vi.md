@@ -20,7 +20,7 @@ Swift/SwiftUI sau khi nghiên cứu các dự án tham khảo (xem
 
 **Dùng đúng engine 7-Zip thật.** SeekZip không tự viết lại code nén:
 tạo, giải nén, kiểm tra và liệt kê archive đều chạy trên binary `7zz`
-chính thức (7-Zip 26.05), đóng gói sẵn trong app. Đó là cùng engine mà
+chính thức (7-Zip 26.06), đóng gói sẵn trong app. Đó là cùng engine mà
 7-Zip chạy trên Windows — đo đối đầu trên cùng một máy: tạo file 7z từ
 150 MB text mất 163,5 giây so với 158,2 giây của `7zz` gốc, file ra
 giống hệt từng byte. Sức mạnh là của 7-Zip, đã chứng minh 25 năm;
@@ -97,7 +97,7 @@ M7 đã xong: extensions & packaging — `SeekZip.xcodeproj` (app +
 extension Finder Sync + extension Quick Look preview, dùng chung
 SeekZipCore dạng static library và cài đặt engine qua App Group),
 các binary 7zz/lsar/unar được `scripts/package-engines.sh` chuẩn bị
-(7-Zip 26.05, SHA-256 đã ghim) vào `Resources/Helpers/` của app bundle
+(7-Zip 26.06, SHA-256 đã ghim) vào `Resources/Helpers/` của app bundle
 và ký với entitlement inherit, `scripts/release.sh` (archive, xuất
 Developer ID, notarise, staple, DMG/ZIP), và Homebrew formula + cask
 trong `packaging/homebrew/` (tap `TranManhTuanLabs/homebrew-seekzip`).

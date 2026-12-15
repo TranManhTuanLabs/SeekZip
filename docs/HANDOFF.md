@@ -79,6 +79,17 @@ the next agent's context starts here.
   pre-releases OFF by default). Full log: `docs/TIMELOG.md`. Status snapshot:
   `docs/PROJECT_STATE.md`; work queue: `docs/TASK_QUEUE.md`; roadmap:
   `docs/MASTER_PLAN.md`.
+- **Engine bump + Settings version check (2026-12-16):** bundled 7zz
+  26.05 → **26.06** (fixes CVE-2026-149744, CAB LZX decoder,
+  ZDI-26-1267; tarball now arm64-only, SHA-256 re-pinned in
+  `scripts/package-engines.sh`, tarball name derived from the version).
+  Settings → Engines gained an "Engine version" section: bundled
+  version probed from the binary, a "Check for new engine version"
+  button (latest ip7z/7zip release tag vs bundled; read-only, the
+  engine itself is never downloaded in-app — updates ship with
+  SeekZip updates), and a "View 7-Zip releases" link for manual
+  checking. Core: `EngineVersion.swift` (banner parse + version
+  compare) with unit tests; 111 tests pass locally (3 skipped).
 - **M5 done**: create/edit polish — `SevenZipEngine.addEntries` /
   `removeEntries` / `renameEntries` (ZIP/7z/TAR add+delete via `7zz a/d`,
   rename via `7zz rn` for ZIP/7z only; TAR rename fails clearly with a
@@ -132,7 +143,7 @@ the next agent's context starts here.
   a static-library target, same sources as SwiftPM), engine settings
   shared through an App Group (`SeekZipAppGroup`, placeholder group id
   `group.com.seekzip.app` — the owner must create the real group with
-  their Team ID prefix), `scripts/package-engines.sh` (7-Zip 26.05,
+  their Team ID prefix), `scripts/package-engines.sh` (7-Zip 26.06,
   SHA-256-pinned, verified by download on the VM; lsar/unar from
   Homebrew), `scripts/release.sh` (archive, Developer ID export,
   notarise, staple, DMG/ZIP), Homebrew formula + cask in

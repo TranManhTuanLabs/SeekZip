@@ -6,7 +6,7 @@ description: Work with archives (ZIP, 7z, RAR, TAR, and 30+ formats) on macOS vi
 # SeekZip CLI
 
 SeekZip is a free, native macOS archive manager. Its core is the official
-7-Zip engine (`7zz` 26.05, bundled in the app); the CLI is a thin,
+7-Zip engine (`7zz` 26.06, bundled in the app); the CLI is a thin,
 scriptable frontend over the same core the GUI uses. It never
 reimplements compression.
 
