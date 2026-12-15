@@ -122,3 +122,8 @@ rounds, then researching and rebuilding anyway — double the work.
   per-word rules missed lone English words through many test rounds;
   research found sequence labelling (Viterbi scoring), which worked
   immediately and was proven better by live logs.
+
+## Không danh sách thêm tay chắp vá — automatic, research trước (Manh 2026-12-15, áp dụng mọi repo)
+- **Không tự duy trì danh sách từ/mục thêm tay vô hạn** (thêm từng ngoại lệ đọc sai vào list): thủ công, phân mảnh, không bao giờ hết, chỉ đúng cho trường hợp đã thêm. Bài học: danh sách từ English thêm tay quality/gratitude/... ở TransPeek-Windows, Manh bác, thay bằng fastText character n-gram + cổng âm tiết.
+- **Ưu tiên automatic**: mô hình/thuật toán tự nhận diện, dữ liệu tự sinh từ nguồn chuẩn, component chung dùng lại — đúng hướng code linh động, linh hoạt, flexible, component chung đã dặn từ đầu.
+- **Research internet trước, chọn cách đúng hướng rồi mới làm**: gặp bài toán có cách chuẩn của ngành thì dùng cách chuẩn, không tự chế luật chắp vá rồi sửa nhiều vòng.
