@@ -145,3 +145,55 @@ back for copies already released, which is exactly what this rule
 protects against. Do not accept direct code contributions (pull
 requests) either, to keep sole authorship; feedback, bug reports and
 feature ideas are welcome. Only Manh can change this.
+
+
+## Living Documentation & Change Governance (Manh approved 2026-12-16)
+
+Adopted from ChatGPT's review of the LOCKED-label removal in SeeLess;
+applies across all of Manh's repos.
+
+### 1. Documentation is living
+- Documentation evolves with the actual project; `LOCKED` must not be
+  used to prevent documentation updates.
+- Documentation that no longer reflects approved product decisions or
+  verified implementation is a project defect.
+- Update relevant documentation in the same change cycle as
+  implementation or approved product decisions.
+
+### 2. Documentation update authority
+AI agents may update documentation without additional approval when:
+correcting docs to match verified source behaviour; recording an
+already approved product/architecture decision; updating implementation
+details, verification status, build references, change history;
+correcting inconsistencies between canonical documents.
+**Do not silently change approved product decisions to match an
+implementation that may be incorrect** — doc-vs-source drift is a bug,
+but source-vs-approved-decision drift is also a bug. Source does not
+become product truth merely because it runs.
+
+### 3. Product decision authority
+Manh's approval is required before changing: approved product behaviour
+or UX; navigation/menu ordering; established module boundaries; shared
+contracts and public interfaces; core architecture and previously
+approved architectural decisions. When implementation conflicts with an
+approved decision, report the conflict and ask for direction instead of
+silently changing either side.
+
+### 4. Verification metadata
+Each living specification distinguishes: Document Status (Living Spec /
+Historical), Last Reviewed date, Source Verification (Verified / Not yet
+verified), and the exact verified build/version when applicable. Never
+claim source verification without actually reviewing the relevant
+implementation. Editing metadata alone is not a content review — the
+Last Reviewed date must reflect a real content review.
+
+### 5. Multi-agent collaboration
+Agents respect assigned file/module ownership; shared contracts and
+cross-module changes require review; avoid overwriting concurrent work;
+use isolated branches and integration checks where available. Tests and
+CI protect implementation behaviour; they do not authorize unapproved
+product decisions.
+
+### 6. Change completion
+A change is not complete until relevant implementation, tests,
+documentation and project status records are aligned.
