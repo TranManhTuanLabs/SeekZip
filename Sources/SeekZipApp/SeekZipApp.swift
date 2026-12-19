@@ -706,6 +706,8 @@ struct BrowserView: View {
     @State private var forwardStack: [String] = []
     @State private var preview: EntryPreview?
     @State private var showPreview = false
+    // Display-only inspector panel (polish batch, 2026-12-20).
+    @State private var showInspector = false
     // Name-conflict prompt before enqueueing an extract (item 7).
     @State private var conflictPrompt: ConflictPrompt?
     // M4: the persistent job queue (batch extract/create/test).
@@ -943,11 +945,13 @@ struct BrowserView: View {
             }
             .disabled(backStack.isEmpty && nestedPath.isEmpty)
             .help("Back")
+            .accessibilityLabel("Back")
             Button { navigateForward() } label: {
                 Image(systemName: "chevron.right")
             }
             .disabled(forwardStack.isEmpty)
             .help("Forward")
+            .accessibilityLabel("Forward")
             Button(archiveURL?.lastPathComponent ?? "Archive") {
                 navigate(to: "")
             }
@@ -975,6 +979,108 @@ struct BrowserView: View {
         .padding(.vertical, 4)
     }
 
+    /// Shown before any archive is open: what to do next,
+    /// instead of an empty list.
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "archivebox")
+                .font(.system(size: 44))
+                .foregroundStyle(.secondary)
+            Text("Open an archive to begin")
+                .font(.title3)
+            Text("Drag an archive here, or choose one to browse, preview and extract its contents.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 340)
+            Button("Open Archive…") { openArchive() }
+                .buttonStyle(.borderedProminent)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(24)
+    }
+
+    /// Shown when the current folder or search has no rows.
+    private var noResultsState: some View {
+        VStack(spacing: 8) {
+            Image(systemName: filter.isEmpty ? "folder" : "magnifyingglass")
+                .font(.system(size: 30))
+                .foregroundStyle(.secondary)
+            Text(filter.isEmpty
+                 ? "This folder is empty"
+                 : "No entries match \u{201C}\(filter)\u{201D}")
+                .font(.headline)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(24)
+    }
+
+    /// Display-only inspector: metadata of the single selected
+    /// entry, or a hint when nothing (or several) is selected.
+    private var inspectorPanel: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                if let entry = inspectedEntry {
+                    Image(systemName: entry.isDirectory ? "folder"
+                          : entry.isArchive ? "archivebox" : "doc")
+                        .font(.system(size: 36))
+                        .foregroundStyle(.secondary)
+                    Text(entry.name)
+                        .font(.headline)
+                        .textSelection(.enabled)
+                    inspectorRow("Path", entry.path)
+                    inspectorRow("Kind", entry.isDirectory ? "Folder"
+                                 : entry.isArchive ? "Archive" : "File")
+                    if !entry.isDirectory {
+                        inspectorRow("Size", ByteCountFormatter.string(
+                            fromByteCount: Int64(entry.size), countStyle: .file))
+                        if entry.packedSize > 0 {
+                            inspectorRow("Packed", ByteCountFormatter.string(
+                                fromByteCount: Int64(entry.packedSize), countStyle: .file))
+                        }
+                    }
+                    if let modified = entry.modified {
+                        inspectorRow("Modified", modified.formatted(
+                            date: .abbreviated, time: .shortened))
+                    }
+                    if let method = entry.method {
+                        inspectorRow("Method", method)
+                    }
+                    if let crc = entry.crc {
+                        inspectorRow("CRC-32", crc)
+                    }
+                    inspectorRow("Encrypted", entry.isEncrypted ? "Yes" : "No")
+                } else {
+                    Text(selection.isEmpty
+                         ? "Select an entry to see its details."
+                         : "\(selection.count) entries selected.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+        }
+    }
+
+    private var inspectedEntry: ArchiveEntry? {
+        guard selection.count == 1, let path = selection.first else { return nil }
+        return info?.entries.first { $0.path == path }
+    }
+
+    private func inspectorRow(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.callout)
+                .textSelection(.enabled)
+        }
+    }
+
     private var statusLine: some View {
         // M6: the status line names the engine that handled the
         // archive (`ArchiveInfo.engine`, stamped by the router).
@@ -982,6 +1088,13 @@ struct BrowserView: View {
         HStack(spacing: 6) {
             if isFiltering { ProgressView().controlSize(.small) }
             Text(status + (info?.engine.map { " · engine: \($0)" } ?? ""))
+                .lineLimit(1)
+            Spacer()
+            if !selection.isEmpty {
+                Text("\(selection.count) selected")
+            } else if !filter.isEmpty {
+                Text("\(shownEntries.count) shown")
+            }
         }
         .font(.footnote).foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1031,6 +1144,11 @@ struct BrowserView: View {
                     Label("Convert", systemImage: "arrow.triangle.2.circlepath")
                 }
                 .disabled(archiveURL == nil)
+                Divider()
+                Button { showInspector.toggle() } label: {
+                    Label(showInspector ? "Hide Inspector" : "Show Inspector",
+                          systemImage: "sidebar.right")
+                }
             } label: {
                 Label("More", systemImage: "ellipsis.circle")
             }
@@ -1095,49 +1213,14 @@ struct BrowserView: View {
     }
 
     private var content: some View {
-        VStack(spacing: 0) {
-            renameRow
-
-            if let verifySummary {
-                Text(verifySummary)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 8)
-            }
-
-            if let warning = info.flatMap({ EntryPathSafety.bombWarning(for: $0) }) {
-                Text("⚠️ \(warning)")
-                    .foregroundStyle(.orange)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 8)
-            }
-
-            fileList
-
-            // Breadcrumb + Back/Forward (item 3), shown whenever
-            // an archive is open.
-            if archiveURL != nil {
-                breadcrumbBar
-            }
-
-            // M3: inline preview panel (Space toggles it).
-            if showPreview {
+        HStack(spacing: 0) {
+            mainColumn
+            if showInspector {
                 Divider()
-                previewPanel
-                    .frame(maxHeight: 220)
+                inspectorPanel
+                    .frame(width: 240)
             }
-
-            // M4: queue panel — batch jobs with pause/resume/cancel.
-            if !queueJobs.isEmpty {
-                Divider()
-                queuePanel
-            }
-
-            Divider()
-            statusLine
         }
-
         .frame(minWidth: 640, minHeight: 420)
         // The window title is the open archive's name (Finder-like);
         // the search field lives in the toolbar via `.searchable`.
@@ -1171,31 +1254,94 @@ struct BrowserView: View {
         }
     }
 
-    private var passwordSheet: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Password required").font(.headline)
-            Text(pendingPasswordURL?.lastPathComponent ?? "This archive")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            if passwordPromptWrong {
-                Text("Wrong password — try again.")
-                    .foregroundStyle(.red)
+    private var mainColumn: some View {
+        VStack(spacing: 0) {
+            renameRow
+
+            if let verifySummary {
+                Text(verifySummary)
                     .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8)
+            }
+
+            if let warning = info.flatMap({ EntryPathSafety.bombWarning(for: $0) }) {
+                Text("⚠️ \(warning)")
+                    .foregroundStyle(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8)
+            }
+
+            if archiveURL == nil {
+                emptyState
+            } else if shownEntries.isEmpty && !isLoadingList {
+                noResultsState
+                breadcrumbBar
+            } else {
+                fileList
+                breadcrumbBar
+            }
+
+            // M3: inline preview panel (Space toggles it).
+            if showPreview {
+                Divider()
+                previewPanel
+                    .frame(maxHeight: 220)
+            }
+
+            // M4: queue panel — batch jobs with pause/resume/cancel.
+            if !queueJobs.isEmpty {
+                Divider()
+                queuePanel
+            }
+
+            Divider()
+            statusLine
+        }
+    }
+
+    private var passwordSheet: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                Image(systemName: "lock.fill")
+                    .font(.title2)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 40, height: 40)
+                    .background(.quaternary, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Password required").font(.headline)
+                    Text(pendingPasswordURL?.lastPathComponent ?? "This archive")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
             }
             SecureField("Password", text: $passwordInput)
                 .textFieldStyle(.roundedBorder)
+                .onSubmit { submitPassword() }
+            if passwordPromptWrong {
+                Label("Wrong password — try again.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                    .font(.footnote)
+            }
             Text("The password is saved in your Keychain for this archive, so previews and extracts work without asking again.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
                 Button("Cancel") { showPasswordPrompt = false; passwordInput = "" }
+                    .keyboardShortcut(.cancelAction)
                 Button("Open") { submitPassword() }
+                    .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
+                    .disabled(passwordInput.isEmpty)
             }
         }
-        .padding()
-        .frame(minWidth: 320)
+        .padding(20)
+        .frame(width: 380)
     }
 
     /// M4: the queue panel. Jobs are persisted by `JobQueue`, so this
