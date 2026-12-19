@@ -631,6 +631,10 @@
 			isa = PBXBuildFile;
 			fileRef = BA85AFB46636488A9F43F522;
 		};
+		378F00B24BE94EF9BE1FA0DD = {
+			isa = PBXBuildFile;
+			fileRef = 6244487D6A7D4B4A9E0E9DE3;
+		};
 		C02A6AF7570E409C8CF01486 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -754,6 +758,7 @@
 				BBCFC8A8DDBC430389BA868D,
 				6B884D307049451EA0D2ECBE,
 				C86C3E9416D94C74BAF5A6E4,
+				378F00B24BE94EF9BE1FA0DD,
 				229FB4898C244B708A8BA477,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -823,6 +828,7 @@
 				FBDF2AE9C5A74F499149C4F8,
 				1255312493F0423EA7D22308,
 				BA85AFB46636488A9F43F522,
+				6244487D6A7D4B4A9E0E9DE3,
 				D5BA57C3880C451C9A4D2D89,
 			);
 			path = SeekZipCore;
@@ -920,6 +926,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
 			path = ExtractConflicts.swift;
+			sourceTree = "<group>";
+		};
+		6244487D6A7D4B4A9E0E9DE3 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ArchiveBrowsing.swift;
 			sourceTree = "<group>";
 		};
 		FE755F0871D1493B9F6D4D80 = {

@@ -1002,7 +1002,41 @@ struct BrowserView: View {
         }
     }
 
+    // Split into pieces: one giant body expression made the
+    // Release compiler give up type-checking (CI #177).
     var body: some View {
+        content
+        // M7: an archive opened from Finder (double-click / extension)
+        // arrives via the app delegate as a notification.
+        .onReceive(NotificationCenter.default.publisher(for: .seekZipOpenArchive)) { note in
+            if let url = note.object as? URL { openArchive(url) }
+        }
+        // Menu-bar commands (see `SeekZipApp.commands`).
+        .onReceive(NotificationCenter.default.publisher(for: .seekZipOpenArchiveRequest)) { _ in openArchive() }
+        .onReceive(NotificationCenter.default.publisher(for: .seekZipNewArchiveRequest)) { _ in createNewArchive() }
+        .onReceive(NotificationCenter.default.publisher(for: .seekZipExtractSelectedRequest)) { _ in extractSelected() }
+        .onReceive(NotificationCenter.default.publisher(for: .seekZipVerifyRequest)) { _ in verifyArchive() }
+        .onReceive(NotificationCenter.default.publisher(for: .seekZipConvertRequest)) { _ in convertArchive() }
+        .onReceive(NotificationCenter.default.publisher(for: .seekZipAddFilesRequest)) { _ in addFiles() }
+        .onReceive(NotificationCenter.default.publisher(for: .seekZipRemoveSelectedRequest)) { _ in removeSelected() }
+        .onReceive(NotificationCenter.default.publisher(for: .seekZipQuickLookRequest)) { _ in quickLookSelected() }
+        // "Add to Archive…" from the Finder extension: the
+        // extension wrote the selection to the App Group and opened
+        // the app; the file is consumed here. Checked both when the
+        // app becomes active and on appear (in case it was written
+        // while the app was already running).
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in consumePendingCreate() }
+        .onAppear { consumePendingCreate() }
+        // Background search triggers: typing debounces, everything
+        // else (sort change, listing snapshots, listing finished)
+        // recomputes immediately off the main thread.
+        .onChange(of: filter) { scheduleShownEntriesUpdate(debounce: true) }
+        .onChange(of: sortOrder) { scheduleShownEntriesUpdate(debounce: false) }
+        .onChange(of: info?.entries.count) { scheduleShownEntriesUpdate(debounce: false) }
+        .onChange(of: isLoadingList) { scheduleShownEntriesUpdate(debounce: false) }
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
             renameRow
 
@@ -1053,6 +1087,7 @@ struct BrowserView: View {
             Divider()
             statusLine
         }
+
         .frame(minWidth: 640, minHeight: 420)
         // The window title is the open archive's name (Finder-like);
         // the search field lives in the toolbar via `.searchable`.
@@ -1071,32 +1106,7 @@ struct BrowserView: View {
                                resolutions: resolutions)
             }
         }
-        .sheet(isPresented: $showPasswordPrompt) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Password required").font(.headline)
-                Text(pendingPasswordURL?.lastPathComponent ?? "This archive")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                if passwordPromptWrong {
-                    Text("Wrong password — try again.")
-                        .foregroundStyle(.red)
-                        .font(.footnote)
-                }
-                SecureField("Password", text: $passwordInput)
-                    .textFieldStyle(.roundedBorder)
-                Text("The password is saved in your Keychain for this archive, so previews and extracts work without asking again.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                HStack {
-                    Spacer()
-                    Button("Cancel") { showPasswordPrompt = false; passwordInput = "" }
-                    Button("Open") { submitPassword() }
-                        .keyboardShortcut(.defaultAction)
-                }
-            }
-            .padding()
-            .frame(minWidth: 320)
-        }
+        .sheet(isPresented: $showPasswordPrompt) { passwordSheet }
         // Drag files in from Finder: an archive opens, files are
         // added to the open archive, or start a new archive.
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
@@ -1109,34 +1119,33 @@ struct BrowserView: View {
                     .padding(4)
             }
         }
-        // M7: an archive opened from Finder (double-click / extension)
-        // arrives via the app delegate as a notification.
-        .onReceive(NotificationCenter.default.publisher(for: .seekZipOpenArchive)) { note in
-            if let url = note.object as? URL { openArchive(url) }
+    }
+
+    private var passwordSheet: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Password required").font(.headline)
+            Text(pendingPasswordURL?.lastPathComponent ?? "This archive")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            if passwordPromptWrong {
+                Text("Wrong password — try again.")
+                    .foregroundStyle(.red)
+                    .font(.footnote)
+            }
+            SecureField("Password", text: $passwordInput)
+                .textFieldStyle(.roundedBorder)
+            Text("The password is saved in your Keychain for this archive, so previews and extracts work without asking again.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cancel") { showPasswordPrompt = false; passwordInput = "" }
+                Button("Open") { submitPassword() }
+                    .keyboardShortcut(.defaultAction)
+            }
         }
-        // Menu-bar commands (see `SeekZipApp.commands`).
-        .onReceive(NotificationCenter.default.publisher(for: .seekZipOpenArchiveRequest)) { _ in openArchive() }
-        .onReceive(NotificationCenter.default.publisher(for: .seekZipNewArchiveRequest)) { _ in createNewArchive() }
-        .onReceive(NotificationCenter.default.publisher(for: .seekZipExtractSelectedRequest)) { _ in extractSelected() }
-        .onReceive(NotificationCenter.default.publisher(for: .seekZipVerifyRequest)) { _ in verifyArchive() }
-        .onReceive(NotificationCenter.default.publisher(for: .seekZipConvertRequest)) { _ in convertArchive() }
-        .onReceive(NotificationCenter.default.publisher(for: .seekZipAddFilesRequest)) { _ in addFiles() }
-        .onReceive(NotificationCenter.default.publisher(for: .seekZipRemoveSelectedRequest)) { _ in removeSelected() }
-        .onReceive(NotificationCenter.default.publisher(for: .seekZipQuickLookRequest)) { _ in quickLookSelected() }
-        // "Add to Archive…" from the Finder extension: the
-        // extension wrote the selection to the App Group and opened
-        // the app; the file is consumed here. Checked both when the
-        // app becomes active and on appear (in case it was written
-        // while the app was already running).
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in consumePendingCreate() }
-        .onAppear { consumePendingCreate() }
-        // Background search triggers: typing debounces, everything
-        // else (sort change, listing snapshots, listing finished)
-        // recomputes immediately off the main thread.
-        .onChange(of: filter) { scheduleShownEntriesUpdate(debounce: true) }
-        .onChange(of: sortOrder) { scheduleShownEntriesUpdate(debounce: false) }
-        .onChange(of: info?.entries.count) { scheduleShownEntriesUpdate(debounce: false) }
-        .onChange(of: isLoadingList) { scheduleShownEntriesUpdate(debounce: false) }
+        .padding()
+        .frame(minWidth: 320)
     }
 
     /// M4: the queue panel. Jobs are persisted by `JobQueue`, so this
