@@ -904,40 +904,39 @@ struct BrowserView: View {
             }
             .help("Create a new archive…")
         }
+        // Extract is the one primary action; the secondary
+        // archive actions live in the More menu so the toolbar
+        // stays uncluttered (redesign direction, 2026-11-13).
         ToolbarItem(placement: .primaryAction) {
             Button { extractSelected() } label: {
                 Label("Extract", systemImage: "square.and.arrow.down")
             }
+            .buttonStyle(.borderedProminent)
             .disabled(selection.isEmpty)
             .help("Extract the selected entries")
         }
         ToolbarItem(placement: .primaryAction) {
-            Button { addFiles() } label: {
-                Label("Add Files", systemImage: "plus.square")
+            Menu {
+                Button { addFiles() } label: {
+                    Label("Add Files", systemImage: "plus.square")
+                }
+                .disabled(archiveURL == nil)
+                Button { quickLookSelected() } label: {
+                    Label("Quick Look", systemImage: "eye")
+                }
+                .disabled(selection.isEmpty)
+                Button { verifyArchive() } label: {
+                    Label("Verify", systemImage: "checkmark.shield")
+                }
+                .disabled(archiveURL == nil)
+                Button { convertArchive() } label: {
+                    Label("Convert", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .disabled(archiveURL == nil)
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
             }
-            .disabled(archiveURL == nil)
-            .help("Add files to this archive")
-        }
-        ToolbarItem(placement: .primaryAction) {
-            Button { quickLookSelected() } label: {
-                Label("Quick Look", systemImage: "eye")
-            }
-            .disabled(selection.isEmpty)
-            .help("Quick Look the selected entry")
-        }
-        ToolbarItem(placement: .primaryAction) {
-            Button { verifyArchive() } label: {
-                Label("Verify", systemImage: "checkmark.shield")
-            }
-            .disabled(archiveURL == nil)
-            .help("Verify the archive's integrity")
-        }
-        ToolbarItem(placement: .primaryAction) {
-            Button { convertArchive() } label: {
-                Label("Convert", systemImage: "arrow.triangle.2.circlepath")
-            }
-            .disabled(archiveURL == nil)
-            .help("Convert this archive to another format")
+            .help("More archive actions")
         }
         ToolbarItem(placement: .primaryAction) {
             Picker("Sort", selection: $sortOrder) {
