@@ -23,7 +23,7 @@
 
 | ID | Task | Notes |
 |----|------|-------|
-| PREMIUM-CUT | Premium cut list — decide which features the full redesign keeps vs cuts | Full redesign goes on a separate Premium branch (AGENTS.md §2). Proposal sent 2026-11-14 (per prior session, not in the repo); Manh has not replied. Silence is not agreement. |
+| PREMIUM-CUT | Redesign scope — DECIDED by Manh 2026-12-20 | Branch `feature/extract-conflicts-search`: 7 conflict sheet, 8 background search + debounce, 3 breadcrumb + Back/Forward, 5 multi-file Quick Look (Manh: do whatever is not too risky / heavy). Main: toolbar tidy done 2026-12-20 (commit `87dea99c`). Cut/deferred items with Muse advice live in the section below, pending Manh review. Free vs Premium for the branch still undecided. |
 | DIST-MAS | Mac App Store: yes/no, and when | Second distribution step after GitHub Releases + Homebrew (HANDOFF.md §8). Sandboxing affects engine bundling and file access. |
 
 ## OPEN — CI / engineering
@@ -32,6 +32,24 @@
 |----|------|-------|
 | CI-UNAR | Real-unar smoke test in CI (`brew install unar` in ci.yml) | CI only installs sevenzip; all XAD tests use fakes. Owner-side (workflow files are 403 via the connector). |
 | GUI-LIVE-TEST | First real-Mac run of the GUI + heavy-file behaviour | GUI never run on a real Mac; 1M-entry behaviour unverified in the GUI (CLI lists 50k entries in 11.1 s). |
+
+## NOT DOING / DEFERRED / CUT — pending Manh review (2026-12-20)
+
+Manh asked for every previously cut item in one place to review himself,
+with Muse advice on each. Numbers refer to the 2026-11-13 hard-items list.
+Session: SeekZip side chat. Nothing here is scheduled; moving an item back
+to OPEN needs Manh's explicit say-so.
+
+| Item | Status | Muse advice | Why |
+|------|--------|---------------|-----|
+| 1 Table instead of List (column sort/resize) | Deferred | Defer, do not cut. Revisit after the first live Mac test (GUI-LIVE-TEST) and after branch items 7/8/3/5 land. | Sort menu already covers sorting; Table selection has bitten this app before (lost clicks), 50k-row performance needs class row models + stable IDs, macOS 26 focus behaviour unverified. Changing the list foundation before knowing how List behaves on a real Mac is blind risk. |
+| 2 Sidebar (Open / Recent / Favourites) | Deferred | Defer, do not cut. If reopening recent archives matters sooner, add a light native-style Open Recent menu (last ~10 paths in UserDefaults) on main instead — cheap, low risk. | Real value is reopening recent archives + several archives at once, but there are no real users yet to prove that need; recent/favourites persistence + selection sync is a new error surface. |
+| 4 Icon view + thumbnail cache + >5k fallback | Cut (near plan) | Keep cut. Revisit only on proven demand. | 7-Zip/WinRAR are list tools; thumbnails inside an archive mean temp-extracting every image (CPU/disk), cache invalidation and fallback logic. Pretty, not stronger. |
+| 6 Full-screen slideshow | Cut | Keep cut. | Native Quick Look (Space) already presents images better; item 5 (multi-file Quick Look) replaces it. Building a viewer breaks native-first. |
+| Column view (Finder-style) | Cut (2026-11-13) | Keep cut. | Needs AppKit NSBrowser bridging — the most expensive item in the redesign. Breadcrumb + Back/Forward (item 3, doing) covers deep browsing. |
+| Gallery view | Cut (2026-11-13) | Keep cut. | Grid slideshow; same reasoning as item 6 — Quick Look covers image viewing. |
+| Drag entry out to Finder (file promise) | Deferred (2026-11-13) | Defer, but this is the most worthwhile deferred item. Do after branch 7/8/3/5 + live GUI test; start with single files only. | Dragging a file out of an archive into Finder/other apps is a real archive-tool gesture (BetterZip/Keka have it). Risk: NSFilePromiseProvider bridging, temp extraction on drop, large files slow + temp disk. Single-file-first contains the risk. |
+| Multi-archive tabs | Deferred (2026-11-13) | Defer together with item 2 — same need, pick one when demand is real; prefer tabs over sidebar then (cheaper, familiar). | Each tab multiplies window state (archive, selection, navigation). No proven multi-archive need yet. |
 
 ## DONE
 
