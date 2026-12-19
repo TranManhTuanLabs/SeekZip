@@ -133,6 +133,14 @@ public protocol ArchiveEngine: AnyObject, Sendable {
                  to destination: URL, password: String?,
                  control: JobControl?,
                  onProgress: ((JobProgress) -> Void)?) throws
+    /// Extract with per-entry name-conflict decisions (relative
+    /// archive path -> resolution). Entries without a decision
+    /// replace, matching the plain `extract` above.
+    func extract(archive: URL, entries: [String]?,
+                 to destination: URL, password: String?,
+                 control: JobControl?,
+                 onProgress: ((JobProgress) -> Void)?,
+                 conflictResolutions: [String: ConflictResolution]) throws
     func streamEntry(archive: URL, entry: String, password: String?,
                      onChunk: (Data) -> Bool) throws -> Bool
     func create(archive: URL, sources: [URL], format: String,
@@ -163,6 +171,19 @@ public protocol ArchiveEngine: AnyObject, Sendable {
 }
 
 public extension ArchiveEngine {
+    /// Default: conflict decisions are ignored and extraction
+    /// replaces, as the plain `extract` always has. Engines with
+    /// a staging move (7zz, XAD) override this to honour them.
+    func extract(archive: URL, entries: [String]?,
+                 to destination: URL, password: String?,
+                 control: JobControl?,
+                 onProgress: ((JobProgress) -> Void)?,
+                 conflictResolutions: [String: ConflictResolution]) throws {
+        try extract(archive: archive, entries: entries, to: destination,
+                    password: password, control: control,
+                    onProgress: onProgress)
+    }
+
     /// Default: this engine cannot stream one entry's bytes.
     /// (XAD: `unar` only writes files, there is no `-so` equivalent.)
     func streamEntry(archive: URL, entry: String, password: String?,
@@ -603,6 +624,22 @@ public final class EngineRouter: ArchiveEngine, @unchecked Sendable {
             try engine.extract(archive: archive, entries: entries, to: destination,
                                password: password, control: control,
                                onProgress: onProgress)
+        }
+        lastEngine = engine.id
+    }
+
+    /// Routed extract carrying the user's name-conflict decisions
+    /// through to whichever engine handles the archive.
+    public func extract(archive: URL, entries: [String]? = nil,
+                        to destination: URL, password: String? = nil,
+                        control: JobControl? = nil,
+                        onProgress: ((JobProgress) -> Void)? = nil,
+                        conflictResolutions: [String: ConflictResolution]) throws {
+        let (_, engine) = try attempt(archive: archive, password: password) { engine in
+            try engine.extract(archive: archive, entries: entries, to: destination,
+                               password: password, control: control,
+                               onProgress: onProgress,
+                               conflictResolutions: conflictResolutions)
         }
         lastEngine = engine.id
     }

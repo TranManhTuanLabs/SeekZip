@@ -520,6 +520,20 @@ public final class SevenZipEngine: ArchiveEngine, @unchecked Sendable {
                         to destination: URL, password: String? = nil,
                         control: JobControl? = nil,
                         onProgress: ((JobProgress) -> Void)? = nil) throws {
+        try extract(archive: archive, entries: entries, to: destination,
+                    password: password, control: control,
+                    onProgress: onProgress, conflictResolutions: [:])
+    }
+
+    /// Extract honouring per-entry name-conflict decisions at the
+    /// staging move: skip leaves the existing file, keepBoth lands
+    /// a numbered copy next to it, replace (and no decision)
+    /// overwrites as before.
+    public func extract(archive: URL, entries: [String]? = nil,
+                        to destination: URL, password: String? = nil,
+                        control: JobControl? = nil,
+                        onProgress: ((JobProgress) -> Void)? = nil,
+                        conflictResolutions: [String: ConflictResolution]) throws {
         let password = resolvePassword(for: archive, explicit: password)
         let info = try list(archive: archive, password: password, control: control)
         let wanted = entries.map(Set.init)
@@ -570,7 +584,9 @@ public final class SevenZipEngine: ArchiveEngine, @unchecked Sendable {
             at: staging, includingPropertiesForKeys: nil)
         for item in produced {
             try Self.moveIntoPlace(from: item,
-                                   to: destination.appendingPathComponent(item.lastPathComponent))
+                                   to: destination.appendingPathComponent(item.lastPathComponent),
+                                   relativePath: item.lastPathComponent,
+                                   resolutions: conflictResolutions)
         }
         if entries != nil && produced.isEmpty {
             throw EngineError.failed(
@@ -582,12 +598,15 @@ public final class SevenZipEngine: ArchiveEngine, @unchecked Sendable {
     /// Move an extracted item into its final place, merging
     /// directories: when both sides are directories, the children
     /// move one by one instead of failing on the existing directory.
-    /// A file (or a type mismatch) replaces what is there, matching
+    /// A file (or a type mismatch) follows the user's conflict
+    /// decision for `relativePath` — replace by default, matching
     /// 7zz `-y` overwrite semantics. Existence and directory checks
     /// use attributes (not `fileExists`, which follows symlinks and
     /// misses dangling ones), so an extracted symlink is moved, not
     /// skipped.
-    private static func moveIntoPlace(from source: URL, to target: URL) throws {
+    private static func moveIntoPlace(from source: URL, to target: URL,
+                                      relativePath: String,
+                                      resolutions: [String: ConflictResolution]) throws {
         let fm = FileManager.default
         let targetAttrs = try? fm.attributesOfItem(atPath: target.path)
         guard targetAttrs != nil else {
@@ -602,12 +621,21 @@ public final class SevenZipEngine: ArchiveEngine, @unchecked Sendable {
                                                       includingPropertiesForKeys: nil)
             for child in children {
                 try moveIntoPlace(from: child,
-                                  to: target.appendingPathComponent(child.lastPathComponent))
+                                  to: target.appendingPathComponent(child.lastPathComponent),
+                                  relativePath: relativePath + "/" + child.lastPathComponent,
+                                  resolutions: resolutions)
             }
             return
         }
-        try fm.removeItem(at: target)
-        try fm.moveItem(at: source, to: target)
+        switch resolutions[relativePath] ?? .replace {
+        case .skip:
+            try fm.removeItem(at: source)
+        case .keepBoth:
+            try fm.moveItem(at: source, to: ExtractConflicts.keepBothURL(for: target))
+        case .replace:
+            try fm.removeItem(at: target)
+            try fm.moveItem(at: source, to: target)
+        }
     }
 
     /// Create a ZIP or 7z archive. Split size in MB when > 0.

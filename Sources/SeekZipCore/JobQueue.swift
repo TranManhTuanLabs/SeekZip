@@ -94,6 +94,10 @@ public struct JobDescriptor: Codable, Sendable, Identifiable {
     public var destination: String?
     /// Extract: selected entries (nil = all).
     public var entries: [String]?
+    /// Extract: name-conflict decisions by relative archive path
+    /// (`ConflictResolution` raw values), decided in the UI before
+    /// enqueueing so they survive a relaunch with the job.
+    public var conflictResolutions: [String: String]?
     /// Create: source paths.
     public var sources: [String]?
     /// Create: "zip" or "7z".
@@ -102,6 +106,7 @@ public struct JobDescriptor: Codable, Sendable, Identifiable {
 
     public init(id: UUID = UUID(), kind: JobKind, archive: String,
                 destination: String? = nil, entries: [String]? = nil,
+                conflictResolutions: [String: String]? = nil,
                 sources: [String]? = nil, format: String? = nil,
                 createdAt: Date = Date()) {
         self.id = id
@@ -109,6 +114,7 @@ public struct JobDescriptor: Codable, Sendable, Identifiable {
         self.archive = archive
         self.destination = destination
         self.entries = entries
+        self.conflictResolutions = conflictResolutions
         self.sources = sources
         self.format = format
         self.createdAt = createdAt
@@ -348,6 +354,9 @@ public final class JobQueue: @unchecked Sendable {
                     throw EngineError.failed(exitCode: 2,
                                              message: "extract job needs a destination")
                 }
+                // Stored decisions ride with the job across relaunches.
+                let resolutions = (descriptor.conflictResolutions ?? [:])
+                    .compactMapValues(ConflictResolution.init(rawValue:))
                 try engine.extract(
                     archive: archiveURL,
                     entries: descriptor.entries,
@@ -357,7 +366,8 @@ public final class JobQueue: @unchecked Sendable {
                     onProgress: { [weak self] progress in
                         self?.reportProgress(id: id, progress: progress,
                                              onJobProgress: onJobProgress)
-                    })
+                    },
+                    conflictResolutions: resolutions)
             case .create:
                 try engine.create(
                     archive: archiveURL,

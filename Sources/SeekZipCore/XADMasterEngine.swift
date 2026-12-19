@@ -243,6 +243,18 @@ public final class XADMasterEngine: ArchiveEngine, @unchecked Sendable {
                         to destination: URL, password: String? = nil,
                         control: JobControl? = nil,
                         onProgress: ((JobProgress) -> Void)? = nil) throws {
+        try extract(archive: archive, entries: entries, to: destination,
+                    password: password, control: control,
+                    onProgress: onProgress, conflictResolutions: [:])
+    }
+
+    /// Extract honouring per-entry name-conflict decisions at the
+    /// staging move, same contract as the 7zz engine.
+    public func extract(archive: URL, entries: [String]? = nil,
+                        to destination: URL, password: String? = nil,
+                        control: JobControl? = nil,
+                        onProgress: ((JobProgress) -> Void)? = nil,
+                        conflictResolutions: [String: ConflictResolution]) throws {
         let password = resolvePassword(for: archive, explicit: password)
         let (_, unar) = try requireBinaries()
         let info = try list(archive: archive, password: password, control: control)
@@ -295,7 +307,9 @@ public final class XADMasterEngine: ArchiveEngine, @unchecked Sendable {
                         message: "unar did not produce expected entry: \(component)")
                 }
                 let target = destination.appendingPathComponent(component)
-                try moveIntoPlace(from: source, to: target)
+                try moveIntoPlace(from: source, to: target,
+                                  relativePath: component,
+                                  resolutions: conflictResolutions)
             }
             onProgress?(JobProgress(fraction: 1.0,
                                     message: "Extracted \(archive.lastPathComponent)"))
@@ -309,9 +323,12 @@ public final class XADMasterEngine: ArchiveEngine, @unchecked Sendable {
     /// Moves `source` onto `target`, merging directories: a rename
     /// when the target does not exist yet, a recursive merge when
     /// both are directories (the destination may already hold files),
-    /// and a rename-overwrite for files. All moves stay on the same
-    /// volume (staging lives inside the destination directory).
-    private func moveIntoPlace(from source: URL, to target: URL) throws {
+    /// and the user's conflict decision for files (replace by
+    /// default). All moves stay on the same volume (staging lives
+    /// inside the destination directory).
+    private func moveIntoPlace(from source: URL, to target: URL,
+                               relativePath: String,
+                               resolutions: [String: ConflictResolution]) throws {
         let fm = FileManager.default
         var isDir: ObjCBool = false
         let targetExists = fm.fileExists(atPath: target.path, isDirectory: &isDir)
@@ -326,17 +343,31 @@ public final class XADMasterEngine: ArchiveEngine, @unchecked Sendable {
         var sourceIsDir: ObjCBool = false
         _ = fm.fileExists(atPath: source.path, isDirectory: &sourceIsDir)
         guard isDir.boolValue, sourceIsDir.boolValue else {
-            // File onto file (or file onto dir): rename overwrites files.
-            guard rename(source.path, target.path) == 0 else {
-                throw EngineError.failed(
-                    exitCode: 2,
-                    message: "could not move \(source.lastPathComponent) into place: \(String(cString: strerror(errno)))")
+            // File onto file (or file onto dir): apply the decision.
+            switch resolutions[relativePath] ?? .replace {
+            case .skip:
+                try fm.removeItem(at: source)
+            case .keepBoth:
+                let numbered = ExtractConflicts.keepBothURL(for: target)
+                guard rename(source.path, numbered.path) == 0 else {
+                    throw EngineError.failed(
+                        exitCode: 2,
+                        message: "could not move \(source.lastPathComponent) into place: \(String(cString: strerror(errno)))")
+                }
+            case .replace:
+                guard rename(source.path, target.path) == 0 else {
+                    throw EngineError.failed(
+                        exitCode: 2,
+                        message: "could not move \(source.lastPathComponent) into place: \(String(cString: strerror(errno)))")
+                }
             }
             return
         }
         for child in try fm.contentsOfDirectory(at: source, includingPropertiesForKeys: nil) {
             try moveIntoPlace(from: child,
-                              to: target.appendingPathComponent(child.lastPathComponent))
+                              to: target.appendingPathComponent(child.lastPathComponent),
+                              relativePath: relativePath + "/" + child.lastPathComponent,
+                              resolutions: resolutions)
         }
         try? fm.removeItem(at: source)
     }
