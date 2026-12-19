@@ -680,6 +680,12 @@ struct BrowserView: View {
     @State private var status = "Open an archive to begin (⌘O)"
     @State private var filter = ""
     @State private var sortOrder = EntrySortOrder.archive
+    // Background search: `shownEntries` is recomputed off the main
+    // thread (debounced while typing) so filtering/sorting tens of
+    // thousands of entries never freezes the UI.
+    @State private var shownEntries: [ArchiveEntry] = []
+    @State private var isFiltering = false
+    @State private var filterTask: Task<Void, Never>?
     @State private var dropTargeted = false
     // Password prompt for encrypted archives (see `openArchive`):
     // the sheet asks once, saves to the Keychain, and retries.
@@ -706,15 +712,43 @@ struct BrowserView: View {
     @StateObject private var engineSettings = EngineSettings.shared
     @State private var showSettings = false
 
-    private var shownEntries: [ArchiveEntry] {
-        guard let info else { return [] }
+    /// Recompute `shownEntries` in the background. Typing in the
+    /// search field debounces (~250 ms) and cancels the previous
+    /// run, so only the final query pays the filter+sort cost;
+    /// listing snapshots and sort changes recompute immediately.
+    private func scheduleShownEntriesUpdate(debounce: Bool) {
+        filterTask?.cancel()
+        let entries = info?.entries ?? []
+        let query = filter
+        let order = sortOrder
+        let loading = isLoadingList
+        isFiltering = true
+        filterTask = Task {
+            if debounce {
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                if Task.isCancelled { return }
+            }
+            let result = await Task.detached(priority: .userInitiated) {
+                Self.computeShownEntries(entries: entries, filter: query,
+                                         sortOrder: order, isLoadingList: loading)
+            }.value
+            if Task.isCancelled { return }
+            await MainActor.run {
+                shownEntries = result
+                isFiltering = false
+            }
+        }
+    }
+
+    /// Pure filter+sort, run off the main thread. While the
+    /// listing is still streaming in, rows stay in archive order;
+    /// the chosen sort applies once the listing finishes.
+    private static func computeShownEntries(entries: [ArchiveEntry], filter: String,
+                                            sortOrder: EntrySortOrder,
+                                            isLoadingList: Bool) -> [ArchiveEntry] {
         let filtered: [ArchiveEntry]
-        if filter.isEmpty { filtered = info.entries }
-        else { filtered = info.entries.filter { $0.path.localizedCaseInsensitiveContains(filter) } }
-        // While the listing is still streaming in, show rows in
-        // archive order: a full sort on every snapshot would cost
-        // O(n log n) on the main thread per snapshot. The chosen
-        // sort applies once, when the listing finishes.
+        if filter.isEmpty { filtered = entries }
+        else { filtered = entries.filter { $0.path.localizedCaseInsensitiveContains(filter) } }
         if isLoadingList { return filtered }
         switch sortOrder {
         case .archive:
@@ -884,10 +918,14 @@ struct BrowserView: View {
     private var statusLine: some View {
         // M6: the status line names the engine that handled the
         // archive (`ArchiveInfo.engine`, stamped by the router).
-        Text(status + (info?.engine.map { " · engine: \($0)" } ?? ""))
-            .font(.footnote).foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(6)
+        // The spinner shows while a background filter/sort runs.
+        HStack(spacing: 6) {
+            if isFiltering { ProgressView().controlSize(.small) }
+            Text(status + (info?.engine.map { " · engine: \($0)" } ?? ""))
+        }
+        .font(.footnote).foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(6)
     }
 
     @ToolbarContentBuilder
@@ -1082,6 +1120,13 @@ struct BrowserView: View {
         // while the app was already running).
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in consumePendingCreate() }
         .onAppear { consumePendingCreate() }
+        // Background search triggers: typing debounces, everything
+        // else (sort change, listing snapshots, listing finished)
+        // recomputes immediately off the main thread.
+        .onChange(of: filter) { scheduleShownEntriesUpdate(debounce: true) }
+        .onChange(of: sortOrder) { scheduleShownEntriesUpdate(debounce: false) }
+        .onChange(of: info?.entries.count) { scheduleShownEntriesUpdate(debounce: false) }
+        .onChange(of: isLoadingList) { scheduleShownEntriesUpdate(debounce: false) }
     }
 
     /// M4: the queue panel. Jobs are persisted by `JobQueue`, so this
