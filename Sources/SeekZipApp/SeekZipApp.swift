@@ -697,6 +697,8 @@ struct BrowserView: View {
     @State private var nestedPath: [String] = []
     @State private var preview: EntryPreview?
     @State private var showPreview = false
+    // Name-conflict prompt before enqueueing an extract (item 7).
+    @State private var conflictPrompt: ConflictPrompt?
     // M4: the persistent job queue (batch extract/create/test).
     // Code only — NOT compiled by SwiftPM yet: it needs full Xcode
     // for SwiftUIMacros, and the M7 Xcode project is where this file
@@ -1061,6 +1063,14 @@ struct BrowserView: View {
         // way macOS apps do it. The search field (`.searchable`)
         // and the sort picker sit in the same strip.
         .toolbar { mainToolbar }
+        .sheet(item: $conflictPrompt) { prompt in
+            ConflictSheetView(prompt: prompt) { resolutions in
+                enqueueExtract(archiveURL: prompt.archiveURL,
+                               destination: prompt.destination,
+                               entries: prompt.entries,
+                               resolutions: resolutions)
+            }
+        }
         .sheet(isPresented: $showPasswordPrompt) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Password required").font(.headline)
@@ -1813,17 +1823,124 @@ struct BrowserView: View {
     /// inline — the queue runs it in the background, shows progress in
     /// the queue panel, and survives an app relaunch.
     private func extractSelected() {
-        guard let archiveURL, let queue = makeQueue() else { return }
+        guard let archiveURL, makeQueue() != nil else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.prompt = "Extract Here"
         guard panel.runModal() == .OK, let dest = panel.url else { return }
         let entries = Array(selection)
-        queue.enqueue(JobDescriptor(kind: .extract, archive: archiveURL.path,
-                                    destination: dest.path, entries: entries))
+        // Ask before overwriting: scan the destination for name
+        // conflicts and let the user decide per file (item 7).
+        // No conflicts -> enqueue straight away, as before.
+        let conflicts = ExtractConflicts.scan(
+            entries: info?.entries ?? [], selected: entries, destination: dest)
+        if conflicts.isEmpty {
+            enqueueExtract(archiveURL: archiveURL, destination: dest,
+                           entries: entries, resolutions: [:])
+        } else {
+            conflictPrompt = ConflictPrompt(
+                archiveURL: archiveURL, destination: dest, entries: entries,
+                conflicts: conflicts,
+                resolutions: Dictionary(uniqueKeysWithValues:
+                    conflicts.map { ($0, ConflictResolution.keepBoth) }))
+        }
+    }
+
+    /// Enqueue the extract job with the user's conflict decisions
+    /// stored on it, so they survive an app relaunch with the job.
+    private func enqueueExtract(archiveURL: URL, destination: URL,
+                                entries: [String],
+                                resolutions: [String: ConflictResolution]) {
+        guard let queue = makeQueue() else { return }
+        queue.enqueue(JobDescriptor(
+            kind: .extract, archive: archiveURL.path,
+            destination: destination.path, entries: entries,
+            conflictResolutions: resolutions.mapValues(\.rawValue)))
         refreshQueue()
-        status = "Queued extraction of \(entries.count) entries to \(dest.path)"
+        status = "Queued extraction of \(entries.count) entries to \(destination.path)"
         runQueueInBackground()
+    }
+}
+
+/// One pending extract waiting on name-conflict decisions.
+struct ConflictPrompt: Identifiable {
+    let id = UUID()
+    var archiveURL: URL
+    var destination: URL
+    var entries: [String]
+    var conflicts: [String]
+    var resolutions: [String: ConflictResolution]
+}
+
+/// Sheet asking Keep Both / Replace / Skip per conflicting file,
+/// with apply-to-all shortcuts. Default is Keep Both — the only
+/// choice that cannot lose data.
+struct ConflictSheetView: View {
+    let prompt: ConflictPrompt
+    let onConfirm: ([String: ConflictResolution]) -> Void
+    @State private var resolutions: [String: ConflictResolution]
+    @Environment(\.dismiss) private var dismiss
+
+    init(prompt: ConflictPrompt,
+         onConfirm: @escaping ([String: ConflictResolution]) -> Void) {
+        self.prompt = prompt
+        self.onConfirm = onConfirm
+        _resolutions = State(initialValue: prompt.resolutions)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("\(prompt.conflicts.count) file(s) already exist")
+                .font(.headline)
+            Text("Extracting to \(prompt.destination.path) would overwrite these files. Choose what to do with each one.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                Text("Apply to all:")
+                    .font(.subheadline)
+                Button("Keep Both") { applyToAll(.keepBoth) }
+                Button("Replace") { applyToAll(.replace) }
+                Button("Skip") { applyToAll(.skip) }
+            }
+            List(prompt.conflicts, id: \.self) { path in
+                HStack {
+                    Text(path)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer()
+                    Picker("", selection: binding(for: path)) {
+                        Text("Keep Both").tag(ConflictResolution.keepBoth)
+                        Text("Replace").tag(ConflictResolution.replace)
+                        Text("Skip").tag(ConflictResolution.skip)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 260)
+                }
+            }
+            .frame(minHeight: 160, maxHeight: 320)
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }
+                Button("Extract") {
+                    onConfirm(resolutions)
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(16)
+        .frame(width: 560)
+    }
+
+    private func binding(for path: String) -> Binding<ConflictResolution> {
+        Binding(get: { resolutions[path] ?? .keepBoth },
+                set: { resolutions[path] = $0 })
+    }
+
+    private func applyToAll(_ resolution: ConflictResolution) {
+        for path in prompt.conflicts { resolutions[path] = resolution }
     }
 }
