@@ -629,16 +629,18 @@ func extractEntryToTemp(archiveURL: URL, nestedPath: [String],
 /// `acceptsPreviewPanelControl` dance is not needed.
 final class QuickLookController: NSObject, QLPreviewPanelDataSource, QLPreviewPanelDelegate {
     static let shared = QuickLookController()
-    private var itemURL: URL?
-    /// The archive-relative path of the entry currently shown (or
-    /// being shown). Only trusted together with `isVisible`, so a
-    /// stale path after the panel closes cannot block a later
+    private var itemURLs: [URL] = []
+    /// The archive-relative paths currently shown (or being
+    /// shown). Only trusted together with `isVisible`, so stale
+    /// paths after the panel closes cannot block a later
     /// Quick Look.
-    private var shownEntryPath: String?
+    private var shownEntryPaths: [String] = []
 
-    func show(url: URL, entryPath: String) {
-        itemURL = url
-        shownEntryPath = entryPath
+    /// Show one or many entries; the panel's arrow keys move
+    /// between them natively (item 5).
+    func show(urls: [URL], entryPaths: [String]) {
+        itemURLs = urls
+        shownEntryPaths = entryPaths
         // shared() returns an optional in the current SDK — unwrap
         // it; if there is no panel (headless run), there is nothing
         // to show.
@@ -649,21 +651,22 @@ final class QuickLookController: NSObject, QLPreviewPanelDataSource, QLPreviewPa
         panel.makeKeyAndOrderFront(nil)
     }
 
-    /// True when the panel is currently visible showing this entry —
-    /// used to ignore repeat triggers (e.g. a held Space key) that
-    /// would otherwise re-extract the same entry over and over.
-    func isShowing(entryPath: String) -> Bool {
+    /// True when the panel is currently visible showing exactly
+    /// these entries — used to ignore repeat triggers (e.g. a
+    /// held Space key) that would otherwise re-extract the same
+    /// entries over and over.
+    func isShowing(entryPaths: [String]) -> Bool {
         guard let panel = QLPreviewPanel.shared(), panel.isVisible else { return false }
-        return shownEntryPath == entryPath
+        return shownEntryPaths == entryPaths
     }
 
     func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int {
-        itemURL == nil ? 0 : 1
+        itemURLs.count
     }
 
     func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> QLPreviewItem! {
-        guard let itemURL else { return nil }
-        let item: QLPreviewItem = itemURL as NSURL
+        guard itemURLs.indices.contains(index) else { return nil }
+        let item: QLPreviewItem = itemURLs[index] as NSURL
         return item
     }
 }
@@ -695,6 +698,12 @@ struct BrowserView: View {
     @State private var pendingPasswordURL: URL?
     // M3: where we are inside nested archives, and the Space preview.
     @State private var nestedPath: [String] = []
+    // Folder browsing inside the archive (item 3): current folder
+    // ("" = root) plus Back/Forward stacks. The stacks are the
+    // single source of truth for where Back/Forward land.
+    @State private var currentFolder = ""
+    @State private var backStack: [String] = []
+    @State private var forwardStack: [String] = []
     @State private var preview: EntryPreview?
     @State private var showPreview = false
     // Name-conflict prompt before enqueueing an extract (item 7).
@@ -724,6 +733,7 @@ struct BrowserView: View {
         let query = filter
         let order = sortOrder
         let loading = isLoadingList
+        let folder = currentFolder
         isFiltering = true
         filterTask = Task {
             if debounce {
@@ -732,7 +742,8 @@ struct BrowserView: View {
             }
             let result = await Task.detached(priority: .userInitiated) {
                 Self.computeShownEntries(entries: entries, filter: query,
-                                         sortOrder: order, isLoadingList: loading)
+                                         sortOrder: order, isLoadingList: loading,
+                                         folder: folder)
             }.value
             if Task.isCancelled { return }
             await MainActor.run {
@@ -742,15 +753,21 @@ struct BrowserView: View {
         }
     }
 
-    /// Pure filter+sort, run off the main thread. While the
-    /// listing is still streaming in, rows stay in archive order;
-    /// the chosen sort applies once the listing finishes.
+    /// Pure filter+sort, run off the main thread. Searching looks
+    /// at the whole archive (flat results); otherwise only the
+    /// current folder's direct children show. While the listing
+    /// is still streaming in, rows stay in archive order; the
+    /// chosen sort applies once the listing finishes.
     private static func computeShownEntries(entries: [ArchiveEntry], filter: String,
                                             sortOrder: EntrySortOrder,
-                                            isLoadingList: Bool) -> [ArchiveEntry] {
+                                            isLoadingList: Bool,
+                                            folder: String) -> [ArchiveEntry] {
         let filtered: [ArchiveEntry]
-        if filter.isEmpty { filtered = entries }
-        else { filtered = entries.filter { $0.path.localizedCaseInsensitiveContains(filter) } }
+        if filter.isEmpty {
+            filtered = ArchiveBrowsing.children(of: folder, in: entries)
+        } else {
+            filtered = entries.filter { $0.path.localizedCaseInsensitiveContains(filter) }
+        }
         if isLoadingList { return filtered }
         switch sortOrder {
         case .archive:
@@ -813,7 +830,7 @@ struct BrowserView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Text(entry.path)
+                Text(displayName(for: entry))
                 Spacer()
                 // M5: CRC-32 from the listing (— when the format
                 // does not report one); `verify` re-checks it.
@@ -865,7 +882,7 @@ struct BrowserView: View {
                 HStack(spacing: 6) {
                     Image(systemName: entry.isDirectory ? "folder"
                         : entry.isArchive ? "archivebox" : "doc")
-                    Text(entry.path)
+                    Text(displayName(for: entry))
                         .lineLimit(1)
                 }
                 .padding(.horizontal, 10)
@@ -915,6 +932,47 @@ struct BrowserView: View {
         .onChange(of: selection) {
             if showPreview { loadPreview() }
         }
+    }
+
+    /// Back/Forward + clickable crumbs: archive root, nested
+    /// archive chain, then folder crumbs (item 3).
+    private var breadcrumbBar: some View {
+        HStack(spacing: 4) {
+            Button { navigateBack() } label: {
+                Image(systemName: "chevron.left")
+            }
+            .disabled(backStack.isEmpty && nestedPath.isEmpty)
+            .help("Back")
+            Button { navigateForward() } label: {
+                Image(systemName: "chevron.right")
+            }
+            .disabled(forwardStack.isEmpty)
+            .help("Forward")
+            Button(archiveURL?.lastPathComponent ?? "Archive") {
+                navigate(to: "")
+            }
+            .buttonStyle(.plain)
+            .font(.footnote)
+            ForEach(nestedPath, id: \.self) { nested in
+                Text("›").foregroundStyle(.secondary)
+                Text(nested.split(separator: "/").last.map(String.init) ?? nested)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            ForEach(ArchiveBrowsing.crumbs(for: currentFolder), id: \.self) { crumb in
+                Text("›").foregroundStyle(.secondary)
+                Button(crumb.split(separator: "/").last.map(String.init) ?? crumb) {
+                    navigate(to: crumb)
+                }
+                .buttonStyle(.plain)
+                .font(.footnote)
+                .lineLimit(1)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
     }
 
     private var statusLine: some View {
@@ -1057,18 +1115,10 @@ struct BrowserView: View {
 
             fileList
 
-            // M3: breadcrumb for nested archives.
-            if !nestedPath.isEmpty {
-                HStack {
-                    Button("‹ Back") { goBack() }
-                    Text(nestedPath.joined(separator: " › "))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Spacer()
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
+            // Breadcrumb + Back/Forward (item 3), shown whenever
+            // an archive is open.
+            if archiveURL != nil {
+                breadcrumbBar
             }
 
             // M3: inline preview panel (Space toggles it).
@@ -1339,6 +1389,7 @@ struct BrowserView: View {
                 info = loaded
                 preview = nil
                 showPreview = false
+                resetFolderNavigation()
                 status = "\(loaded.entries.count) entries inside \(entry.path)"
             } catch {
                 status = "Cannot open nested archive: \(error)"
@@ -1355,6 +1406,7 @@ struct BrowserView: View {
             nestedPath = []
             preview = nil
             showPreview = false
+            resetFolderNavigation()
             loadTopLevelListing(url: archiveURL)
             return
         }
@@ -1369,6 +1421,7 @@ struct BrowserView: View {
                 info = loaded
                 preview = nil
                 showPreview = false
+                resetFolderNavigation()
                 status = "\(loaded.entries.count) entries"
             } catch {
                 status = "Cannot go back: \(error)"
@@ -1395,6 +1448,7 @@ struct BrowserView: View {
         nestedPath = []
         preview = nil
         showPreview = false
+        resetFolderNavigation()
         loadTopLevelListing(url: url, password: password)
     }
 
@@ -1552,9 +1606,59 @@ struct BrowserView: View {
     /// double-click, Return and the context menu's Open all call, so
     /// no action is mouse-only (HIG).
     private func openSelected(_ entry: ArchiveEntry) {
+        if entry.isDirectory { navigate(to: entry.path); return }
         if entry.isArchive { drillInto(entry); return }
-        guard !entry.isDirectory else { return }
         openEntryInDefaultApp(entry)
+    }
+
+    // MARK: - Folder navigation (item 3)
+
+    /// Enter a folder (or jump to a breadcrumb crumb), pushing
+    /// the current folder onto the Back stack.
+    private func navigate(to folder: String) {
+        guard folder != currentFolder else { return }
+        backStack.append(currentFolder)
+        forwardStack = []
+        currentFolder = folder
+        selection = []
+        scheduleShownEntriesUpdate(debounce: false)
+    }
+
+    /// Back: folder history first, then out of a nested archive.
+    private func navigateBack() {
+        if let previous = backStack.popLast() {
+            forwardStack.append(currentFolder)
+            currentFolder = previous
+            selection = []
+            scheduleShownEntriesUpdate(debounce: false)
+        } else if !nestedPath.isEmpty {
+            goBack()
+        }
+    }
+
+    private func navigateForward() {
+        guard let next = forwardStack.popLast() else { return }
+        backStack.append(currentFolder)
+        currentFolder = next
+        selection = []
+        scheduleShownEntriesUpdate(debounce: false)
+    }
+
+    /// A new archive (or nested level) starts at its root with
+    /// empty history.
+    private func resetFolderNavigation() {
+        currentFolder = ""
+        backStack = []
+        forwardStack = []
+    }
+
+    /// Row label: bare name while browsing a folder, full path
+    /// while searching the whole archive.
+    private func displayName(for entry: ArchiveEntry) -> String {
+        if filter.isEmpty {
+            return entry.path.split(separator: "/").last.map(String.init) ?? entry.path
+        }
+        return entry.path
     }
 
     /// Open one entry in its default app: stream its bytes to a temp
@@ -1583,34 +1687,47 @@ struct BrowserView: View {
             }
         }
     }
-
-    /// Quick Look the selected entry in the system panel (images,
-    /// PDFs, text, archives — whatever the system can preview).
-    /// Files only: a directory has no single file to show. The entry
-    /// is streamed to a temp file first (see `openEntryInDefaultApp`
-    /// for why the streaming is detached and chunked).
+    /// Quick Look the selected entries in the system panel
+    /// (images, PDFs, text, archives — whatever the system can
+    /// preview). Files only: a directory has no single file to
+    /// show. Several selected files show together and the panel's
+    /// arrow keys move between them (item 5). Entries stream to
+    /// temp files first (see `openEntryInDefaultApp` for why the
+    /// streaming is detached and chunked).
     private func quickLookSelected() {
-        guard let archiveURL,
-              let path = selection.first,
-              let entry = info?.entries.first(where: { $0.path == path }),
-              !entry.isDirectory else { return }
+        guard let archiveURL else { return }
+        // Selected files in list order, capped: every previewed
+        // file is extracted to a temp file, so an unbounded
+        // selection could mean gigabytes of temp data.
+        let cap = 50
+        let selected = shownEntries.filter {
+            selection.contains($0.path) && !$0.isDirectory
+        }
+        let entries = Array(selected.prefix(cap))
+        guard !entries.isEmpty else { return }
         // A held Space key repeats the event: ignore it while the
-        // panel is already showing this entry, so the entry is not
+        // panel is already showing these entries, so they are not
         // re-extracted over and over. (The KeyPress value that
         // would let us filter repeats is not available from
         // `onKeyPress` in this SDK — the single-key form takes
         // no argument and there is no Set form.)
-        if QuickLookController.shared.isShowing(entryPath: entry.path) { return }
+        if QuickLookController.shared.isShowing(entryPaths: entries.map(\.path)) { return }
+        if selected.count > cap {
+            status = "Quick Look shows the first \(cap) of \(selected.count) selected files"
+        }
         let nested = nestedPath
         let password = PasswordStore.shared.password(for: archiveURL.path)
         Task {
             do {
-                let url = try await Task.detached(priority: .userInitiated) {
-                    try streamEntryToTempFile(archiveURL: archiveURL,
-                                              nestedPath: nested,
-                                              entry: entry, password: password)
+                let urls = try await Task.detached(priority: .userInitiated) {
+                    try entries.map { entry in
+                        try streamEntryToTempFile(archiveURL: archiveURL,
+                                                  nestedPath: nested,
+                                                  entry: entry, password: password)
+                    }
                 }.value
-                QuickLookController.shared.show(url: url, entryPath: entry.path)
+                QuickLookController.shared.show(urls: urls,
+                                                entryPaths: entries.map(\.path))
             } catch {
                 status = "Quick Look failed: \(error)"
             }
