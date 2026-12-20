@@ -204,13 +204,13 @@ Job `build-app` (`needs: build-and-test`, `runs-on: macos-15`):
    run number (unlike TransPeek's `TransPeek-macOS-<run>`) — each
    run's artifact is separate, but downloads from different runs share
    a name; always download from the newest green run.
-   **PENDING (2026-12-21):** this retention/delete change is approved
-   and prepared, but the `ci.yml` edit itself must go through the
-   browser or Manh's Mac (the connector has no Workflows permission,
-   403). Until that edit lands and is read back, `ci.yml` on `main`
-   still has `retention-days: 30` and no delete step — flip this note
-   to done only after verifying the landed file and the first run
-   under it.
+   **DONE (2026-12-21):** the `ci.yml` edit landed on `main` in
+   commit `d74a47b` (browser edit; the connector has no Workflows
+   permission, 403) and was read back verified — YAML parses, every
+   `- name:` line at indent 6, `retention-days: 3`, upload step
+   `id: upload-app`, `actions: write`, final delete step under the
+   same `PUBLISH_BRANCH_PREVIEW` gate, no `continue-on-error`.
+   Still owed: the first code-push run under it (see §4).
 
 ### Ad-hoc signing — why, and its limits
 
@@ -233,7 +233,7 @@ Job `build-app` (`needs: build-and-test`, `runs-on: macos-15`):
 ### Artifact ≠ Release
 
 - The artifact lives only on the Actions run page, expires after 3
-  days (see the PENDING note in the build steps above), and notifies
+  days (see the note in the build steps above), and notifies
   nobody. It is a test build, not a release. When a branch pre-release
   is published, the same zip is on the Releases page, so the duplicate
   artifact is deleted right after publishing (below).
@@ -275,8 +275,8 @@ Job `build-app` (`needs: build-and-test`, `runs-on: macos-15`):
 - Preview toggle: the branch steps above only run when
   `PUBLISH_BRANCH_PREVIEW` is `'true'` in `ci.yml` (default `'false'`
   since 2026-12-05 — with it OFF, branches only upload the artifact).
-- Delete-after-publish (Manh 2026-12-21, PENDING the browser workflow
-  edit above): a final step with the same `if:` as the publish step
+- Delete-after-publish (Manh 2026-12-21, landed in commit `d74a47b`):
+  a final step with the same `if:` as the publish step
   deletes this run's artifact (`gh api --method DELETE
   repos/<repo>/actions/artifacts/<id>`, id from the upload step's
   `artifact-id` output; needs `actions: write` in `permissions:`).
@@ -398,21 +398,28 @@ each recurring problem.
   unchanged (no `-branch` suffix — still open).
 
 - **2026-12-21 — Artifact retention 30 → 3 days + delete duplicate
-  artifact after branch pre-release (Manh; prepared, PENDING browser
-  edit, NOT verified).** Cause: every run kept a ~5.6 MB artifact for
+  artifact after branch pre-release (Manh; landed in commit
+  `d74a47b`, read back verified; first run still owed).** Cause:
+  every run kept a ~5.6 MB artifact for
   30 days, and a published branch pre-release made that run's artifact
   a pure duplicate. Prepared `ci.yml` change (exact patch handed to
   the browser session; connector cannot write workflows, 403):
   `retention-days: 30` → `3`, upload step gains `id: upload-app`,
   `permissions:` gains `actions: write`, and a final
   delete-artifact step (same `if:` as publish) removes the artifact
-  only after the pre-release is published. YAML of the patched file
-  was parse-checked locally (steps/indent/permissions). Verification
-  still owed: read `ci.yml` back after the browser edit (indent of
-  every `- name:` line), then first code-push run — artifact present
-  with 3-day expiry on main/preview-OFF; with preview ON, pre-release
-  published and artifact gone. Until then this entry and the PENDING
-  notes in §3 stay as-is.
+  only after the pre-release is published. Landed via the browser in
+  commit `d74a47b` (functionally the prepared patch; only comment
+  wording, the delete step's name, and `gh api -X DELETE` vs
+  `--method DELETE` differ). Read back from `main` and verified:
+  YAML parses, every `- name:` line at indent 6, `retention-days: 3`,
+  `id: upload-app`, `actions: write`, delete step last under the
+  same `PUBLISH_BRANCH_PREVIEW` gate, no `continue-on-error`.
+  Verification still owed: the first code-push run under it — a
+  workflow-only push starts no run (`paths-ignore`), and the preview
+  is currently OFF, so expect artifact present with 3-day expiry on
+  main/preview-OFF first; the delete path only fires on a
+  feature-branch push with the preview ON (pre-release published,
+  artifact gone).
 
 ## 5. Quick reference
 
@@ -432,10 +439,9 @@ each recurring problem.
   the failing step's log in the browser (API log reads are 403).
 - **Need a testable app:** every code push builds one — download the
   artifact from the newest green run (`SeekZip-macOS`, ~5.6 MB); it
-  expires after 3 days (30 until the pending workflow edit above
-  lands). If a branch pre-release was published for that run, the
-  artifact is deleted — download the zip from the Releases page
-  instead.
+  expires after 3 days. If a branch pre-release was published for
+  that run, the artifact is deleted — download the zip from the
+  Releases page instead.
 - **After any test or workflow change:** update BOTH workflow docs in
   the same round (cause, fix, verification status) — same rule as
   TransPeek; never defer the doc update to later.

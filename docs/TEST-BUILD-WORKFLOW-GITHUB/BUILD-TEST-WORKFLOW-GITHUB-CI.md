@@ -83,10 +83,15 @@ deferred.
   keeps the artifact as fallback if publishing fails; no
   `continue-on-error`, so a failed delete turns the run red instead of
   failing silently.
-- **PENDING (2026-12-21):** prepared and approved, but the `ci.yml`
-  edit must go through the browser or Manh's Mac (connector = 403 on
-  workflows). Until it lands and is read back, `ci.yml` still has
-  `retention-days: 30` and no delete step. Detail + verification owed:
+- **DONE (2026-12-21):** landed on `main` in commit `d74a47b` (via
+  the browser; the connector has no Workflows permission) and read
+  back verified: YAML parses, every `- name:` line at indent 6,
+  `retention-days: 3`, upload step `id: upload-app`,
+  `actions: write`, final delete step under the same
+  `PUBLISH_BRANCH_PREVIEW` gate, no `continue-on-error`. Still owed:
+  the first code-push run under it (a workflow-only push starts no
+  run, and the preview is currently OFF, so the delete step only
+  fires on a feature-branch push with the preview ON). Detail:
   `GIT-CI-BUILD-SETUP.md` §3–§4.
 
 ## Log policy: xcbeautify, never errors-only
