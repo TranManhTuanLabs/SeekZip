@@ -28,9 +28,11 @@ on:
       - '**.md'
       - '.github/workflows/**'
 
-# `gh release create` needs contents: write (same as TransPeek test.yml).
+# `gh release create` needs contents: write (same as TransPeek test.yml)
+# deleting the duplicate artifact after the branch pre-release needs actions: write.
 permissions:
   contents: write
+  actions: write
 
 # Branch pre-release on/off switch (Manh 2026-12-05)
 # 'true' = feature-branch pushes publish a branch pre-release (direct download, no login needed).
@@ -132,11 +134,12 @@ jobs:
           ditto -c -k --keepParent .build/xcode-derived/Build/Products/Release/SeekZip.app SeekZip-macOS.zip
 
       - name: Upload app
+        id: upload-app
         uses: actions/upload-artifact@v4
         with:
           name: SeekZip-macOS
           path: SeekZip-macOS.zip
-          retention-days: 30
+          retention-days: 3
 
       # Branch pre-release on every feature-branch push (Manh 2026-12-04,
       # Option A — branch previews now, unsigned builds): same pattern as
@@ -171,3 +174,16 @@ jobs:
           gh release create "$tag" --target "${{ github.ref_name }}" --prerelease --title "SeekZip branch preview — CI #${{ github.run_number }}" --notes "Preview build from CI run #${{ github.run_number }} on branch ${{ github.ref_name }} (commit ${{ github.sha }}). Ad-hoc signed, not notarised - for testing only, not a stable release. Download the .zip, unzip, and open SeekZip.app." "$zip"
           old=$(gh api "repos/${{ github.repository }}/releases?per_page=100" | jq -r --arg pat "^v${ESCAPED_VERSION}[.][0-9]+-branch$" --arg branch "${{ github.ref_name }}" '[.[] | select(.prerelease and (.tag_name | test($pat)) and (.target_commitish == $branch))] | sort_by(.created_at) | reverse | .[1:] | .[].tag_name')
           for t in $old; do echo "Deleting old branch pre-release $t"; gh release delete "$t" --yes --cleanup-tag; done
+
+      # Artifact cleanup (2026-12-21): once the branch pre-release above
+      # holds the same zip, this run's artifact is a duplicate against the
+      # 500 MB quota, so delete exactly that artifact (upload-app output).
+      # Same gate as the branch pre-release; main/PR runs keep the artifact
+      # (3-day retention) as their only downloadable build. Deliberately
+      # NO continue-on-error: a failed delete must stay visible.
+      - name: Delete artifact after branch pre-release
+        if: env.PUBLISH_BRANCH_PREVIEW == 'true' && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/${{ steps.upload-app.outputs.artifact-id }}"
+
