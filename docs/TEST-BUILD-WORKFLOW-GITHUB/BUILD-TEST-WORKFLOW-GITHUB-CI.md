@@ -29,9 +29,12 @@ rediscover any of this.
   (`scripts/package-engines.sh`) → Build app, Release, unsigned
   (`CURRENT_PROJECT_VERSION=${{ github.run_number }}`) → Ad-hoc sign app
   and extensions → Zip app (`ditto`, keeps the `.app` bundle) → Upload
-  artifact `SeekZip-macOS` (30-day retention). The artifact name does
-  NOT carry the run number (unlike TransPeek's
+  artifact `SeekZip-macOS` (3-day retention, was 30 — Manh 2026-12-21).
+  The artifact name does NOT carry the run number (unlike TransPeek's
   `TransPeek-macOS-<run>`) — always download from the newest green run.
+  On a feature-branch push with `PUBLISH_BRANCH_PREVIEW: 'true'`, the
+  job then publishes the branch pre-release and deletes this run's
+  duplicate artifact (see below).
 
 ## When CI runs, and when the app is built
 
@@ -66,6 +69,25 @@ If live testing shows Finder does not load the extension with ad-hoc
 signing, the next step is a self-signed certificate (the TransPeek
 pattern) — not done yet. The $99/year Apple Developer membership is
 deferred.
+
+## Artifact retention and delete-after-pre-release
+
+- Retention is 3 days (top of Manh's 1–3 day range, 2026-12-21): on
+  `main`, pull requests, and feature branches with the preview OFF
+  (the default), the artifact is the only download, so it must live
+  long enough to test; 30 days just accumulated duplicates.
+- When a branch pre-release IS published, the Releases page carries
+  the same zip, so a final step deletes that run's artifact
+  (`DELETE repos/<repo>/actions/artifacts/<artifact-id>`, id from the
+  upload step output, `actions: write` permission). Upload-then-delete
+  keeps the artifact as fallback if publishing fails; no
+  `continue-on-error`, so a failed delete turns the run red instead of
+  failing silently.
+- **PENDING (2026-12-21):** prepared and approved, but the `ci.yml`
+  edit must go through the browser or Manh's Mac (connector = 403 on
+  workflows). Until it lands and is read back, `ci.yml` still has
+  `retention-days: 30` and no delete step. Detail + verification owed:
+  `GIT-CI-BUILD-SETUP.md` §3–§4.
 
 ## Log policy: xcbeautify, never errors-only
 

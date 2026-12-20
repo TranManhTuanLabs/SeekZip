@@ -197,11 +197,20 @@ Job `build-app` (`needs: build-and-test`, `runs-on: macos-15`):
 5. Ad-hoc sign app and extensions (see below).
 6. Zip app: `test -x .../SeekZip.app/Contents/MacOS/SeekZip` guard, then
    `ditto -c -k --keepParent .../SeekZip.app SeekZip-macOS.zip`.
-7. Upload artifact: name `SeekZip-macOS`, retention 30 days. The name
-   does NOT carry the run number (unlike TransPeek's
-   `TransPeek-macOS-<run>`) — each run's artifact is separate, but
-   downloads from different runs share a name; always download from the
-   newest green run.
+7. Upload artifact: name `SeekZip-macOS`, retention 3 days (was 30 —
+   Manh 2026-12-21; 3 is the top of his 1–3 day range because on
+   `main`, pull requests, and feature branches with the preview OFF
+   this artifact is the only download). The name does NOT carry the
+   run number (unlike TransPeek's `TransPeek-macOS-<run>`) — each
+   run's artifact is separate, but downloads from different runs share
+   a name; always download from the newest green run.
+   **PENDING (2026-12-21):** this retention/delete change is approved
+   and prepared, but the `ci.yml` edit itself must go through the
+   browser or Manh's Mac (the connector has no Workflows permission,
+   403). Until that edit lands and is read back, `ci.yml` on `main`
+   still has `retention-days: 30` and no delete step — flip this note
+   to done only after verifying the landed file and the first run
+   under it.
 
 ### Ad-hoc signing — why, and its limits
 
@@ -223,8 +232,11 @@ Job `build-app` (`needs: build-and-test`, `runs-on: macos-15`):
 
 ### Artifact ≠ Release
 
-- The artifact lives only on the Actions run page, expires after 30
-  days, and notifies nobody. It is a test build, not a release.
+- The artifact lives only on the Actions run page, expires after 3
+  days (see the PENDING note in the build steps above), and notifies
+  nobody. It is a test build, not a release. When a branch pre-release
+  is published, the same zip is on the Releases page, so the duplicate
+  artifact is deleted right after publishing (below).
 - A real release is manual (tag + checklist in `../RELEASE.md`).
   There is no `release.yml`, no pre-release automation, and no
   auto-update feed yet (Sparkle comes with the release milestone).
@@ -260,6 +272,17 @@ Job `build-app` (`needs: build-and-test`, `runs-on: macos-15`):
   Future branches created from `main` inherit the steps automatically.
 - The artifact name stays `SeekZip-macOS` (no `-branch` suffix) — open
   question, not decided (2026-12-04).
+- Preview toggle: the branch steps above only run when
+  `PUBLISH_BRANCH_PREVIEW` is `'true'` in `ci.yml` (default `'false'`
+  since 2026-12-05 — with it OFF, branches only upload the artifact).
+- Delete-after-publish (Manh 2026-12-21, PENDING the browser workflow
+  edit above): a final step with the same `if:` as the publish step
+  deletes this run's artifact (`gh api --method DELETE
+  repos/<repo>/actions/artifacts/<id>`, id from the upload step's
+  `artifact-id` output; needs `actions: write` in `permissions:`).
+  Upload-then-delete, not skip-upload: if publishing fails, the
+  artifact stays as the fallback download. No `continue-on-error` — a
+  failed delete must show as a red run, not fail silently.
 
 ## 4. Intervention log (what was changed, when, why)
 
@@ -374,6 +397,23 @@ each recurring problem.
   be unsigned branch previews. Artifact name `SeekZip-macOS` left
   unchanged (no `-branch` suffix — still open).
 
+- **2026-12-21 — Artifact retention 30 → 3 days + delete duplicate
+  artifact after branch pre-release (Manh; prepared, PENDING browser
+  edit, NOT verified).** Cause: every run kept a ~5.6 MB artifact for
+  30 days, and a published branch pre-release made that run's artifact
+  a pure duplicate. Prepared `ci.yml` change (exact patch handed to
+  the browser session; connector cannot write workflows, 403):
+  `retention-days: 30` → `3`, upload step gains `id: upload-app`,
+  `permissions:` gains `actions: write`, and a final
+  delete-artifact step (same `if:` as publish) removes the artifact
+  only after the pre-release is published. YAML of the patched file
+  was parse-checked locally (steps/indent/permissions). Verification
+  still owed: read `ci.yml` back after the browser edit (indent of
+  every `- name:` line), then first code-push run — artifact present
+  with 3-day expiry on main/preview-OFF; with preview ON, pre-release
+  published and artifact gone. Until then this entry and the PENDING
+  notes in §3 stay as-is.
+
 ## 5. Quick reference
 
 - **Local checks before pushing:** `swift test` (core/CLI/MCP only on
@@ -392,7 +432,10 @@ each recurring problem.
   the failing step's log in the browser (API log reads are 403).
 - **Need a testable app:** every code push builds one — download the
   artifact from the newest green run (`SeekZip-macOS`, ~5.6 MB); it
-  expires after 30 days.
+  expires after 3 days (30 until the pending workflow edit above
+  lands). If a branch pre-release was published for that run, the
+  artifact is deleted — download the zip from the Releases page
+  instead.
 - **After any test or workflow change:** update BOTH workflow docs in
   the same round (cause, fix, verification status) — same rule as
   TransPeek; never defer the doc update to later.
