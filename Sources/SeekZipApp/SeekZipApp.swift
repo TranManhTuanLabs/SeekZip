@@ -288,6 +288,8 @@ struct EngineSettingsView: View {
 /// not opened a Finder window since enabling it.
 struct FinderSettingsView: View {
     @State private var lastSeen: Date?
+    @State private var isDefaultForZip = false
+    @State private var defaultStatus: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -315,6 +317,24 @@ struct FinderSettingsView: View {
             Text("If the menu still does not appear, quit and reopen Finder (Option-right-click the Finder icon in the Dock → Relaunch).")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            Divider()
+            Text("Default archive app:")
+                .font(.headline)
+            Text(isDefaultForZip
+                 ? "SeekZip opens archives when you double-click them in Finder."
+                 : "Double-clicking an archive currently opens another app. Make SeekZip the default to browse archives first and extract from the right-click menu, like 7-Zip on Windows.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Button("Make SeekZip the Default for Archives") {
+                makeDefault()
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(isDefaultForZip)
+            if let defaultStatus {
+                Text(defaultStatus)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Spacer()
         }
         .padding()
@@ -325,6 +345,37 @@ struct FinderSettingsView: View {
     private func refresh() {
         let defaults = UserDefaults(suiteName: SeekZipAppGroup.suiteName) ?? .standard
         lastSeen = defaults.object(forKey: SeekZipAppGroup.finderSyncLastSeenKey) as? Date
+        isDefaultForZip = NSWorkspace.shared
+            .urlForApplication(toOpen: .zip) == Bundle.main.bundleURL
+    }
+
+    /// Ask macOS to make SeekZip the default opener for every
+    /// archive type it declares. The system shows its own
+    /// consent sheet; nothing changes without the user's OK.
+    /// (The app registers as Alternate on purpose — it never
+    /// steals the default at install time.)
+    private func makeDefault() {
+        let extensions = ["zip", "7z", "rar", "tar", "gz", "tgz",
+                          "bz2", "xz", "zst", "lz4", "iso", "dmg",
+                          "cab", "wim"]
+        let types = extensions.compactMap { UTType(filenameExtension: $0) }
+        var remaining = types.count
+        var failures = 0
+        for type in types {
+            NSWorkspace.shared.setDefaultApplication(
+                at: Bundle.main.bundleURL, toOpen: type) { error in
+                DispatchQueue.main.async {
+                    if error != nil { failures += 1 }
+                    remaining -= 1
+                    if remaining == 0 {
+                        defaultStatus = failures == 0
+                            ? "Done — double-click an archive to browse it in SeekZip."
+                            : "macOS kept the current default for \(failures) type(s)."
+                        refresh()
+                    }
+                }
+            }
+        }
     }
 
     /// Deep link straight to the Extensions pane; falls back to
