@@ -1,6 +1,6 @@
 # Atlas File Manager — Research Report
 
-> **Status:** Draft, local only. Not synced to any repo.
+> **Status:** Synced to SeekZip `docs/RESEARCH/` (2026-12-10).
 > **Date:** 2026-12-10. **Sources:** https://github.com/neondeex/atlas-filemanager (main, commit `7f99acd`, read 2026-12-10) and https://atlasnative.com/ (home, /benchmarks, /download, Terms of Service via search).
 > **How to read this:** every claim is marked **verified** (read in the repo/site) or **inferred** (reasonable conclusion, not directly observed). The website's exact CSS/hover implementation could **not** be verified — the site source is not public and a text fetch cannot show styling (see §3.4).
 
@@ -60,7 +60,7 @@ The core is ~40 lines in `crates/atlas-model/src/edition.rs` (verified): an `Edi
 
 ### 2.3 Regional pricing (verified in code)
 
-`license/mod.rs` keeps a `STORE_PRICED_REGIONS` list, synced with `STORE_REGION_CENTS` in `website-edge/api/worker.ts` (i.e. the website is a separate codebase with a Cloudflare Worker — not in this repo). Store add-on price is **$8.49** in one group (KH, GE, DZ, AR, EG, ID, KZ, MA, PH, TN, TR, UA, **VN**) and **$6.49** in another (ET, GH, BD, KE, NP, NG, TZ, UG, IN, PK, LK), versus **$13.99** via Polar globally. **Vietnam is in the $8.49 Store group** (~220k VND). Manh's TransPeek Pro target (99k–199k VND, ~$3.80–$7.60) is below both Atlas prices — worth a deliberate decision, not an accident (see §5).
+`license/mod.rs` keeps a `STORE_PRICED_REGIONS` list, synced with `STORE_REGION_CENTS` in `website-edge/api/worker.ts` (i.e. the website is a separate codebase with a Cloudflare Worker — not in this repo). Store add-on price is **$8.49** in one group (KH, GE, DZ, AR, EG, ID, KZ, MA, PH, TN, TR, UA, **VN**) and **$6.49** in another (ET, GH, BD, KE, NP, NG, TZ, UG, IN, PK, LK), versus **$13.99** via Polar globally. **Vietnam is in the $8.49 Store group** (~220k VND).
 
 ### 2.4 License trade-offs, stated honestly
 
@@ -146,8 +146,8 @@ Files viewed (sparse clone of the repo, `docs/images/screenshots/`): `atlas-stor
 |---|---|---|
 | Edition pattern: compile-time baseline + runtime entitlement | **Yes — it is the full implementation of Manh's existing idea** | Manh already plans Pro as a flag (`ProGate.wordSyncEnabled`, same pattern as Atlas's `edition::current()`). Atlas shows the complete version: a `free` build flag, an `ENTITLED` runtime bool set only by a verified license, `check()` before state changes, and tests for both editions (`cargo test -p atlas-model --features free edition::tests`). |
 | Polar license keys (public org id, public endpoints, key = credential, 14-day offline grace, activate/deactivate per device) | **Yes, evaluate as the Pro backend** | This is the ready-made answer for selling a one-time Pro key on macOS/Windows without building a server. The activation UX (copy key → command palette → Activate; Deactivate frees the slot) is directly portable to TransPeek's Settings/panel. |
-| "Founding License" framing + "upgrade once, no subscription" copy | **Yes** | A lifetime early-buyer tier with a name and a deadline-free price creates urgency without a fake countdown. Manh's Pro is already one-time (~99k–199k VND); naming the launch tier "Founding" and including future 1.0 is the Atlas move to copy. |
-| Regional pricing (VN $8.49 Store vs $13.99 Polar global) | **Consider** | Atlas charges *less* in Vietnam via the Store ($8.49 ≈ 220k VND) than globally ($13.99 ≈ 365k VND). Manh's 99k–199k VND is below both — a deliberate low price is fine, but it should be a decision, not a default. Also note: the Store add-on needs Partner Center setup; Polar needs only an account + product. |
+| "Founding License" framing + "upgrade once, no subscription" copy | **Yes** | A lifetime early-buyer tier with a name and a deadline-free price creates urgency without a fake countdown. Naming the launch tier "Founding" and including future 1.0 is the Atlas move to copy. |
+| Regional pricing (VN $8.49 Store vs $13.99 Polar global) | **Consider** | Atlas charges *less* in Vietnam via the Store ($8.49 ≈ 220k VND) than globally ($13.99 ≈ 365k VND). Also note: the Store add-on needs Partner Center setup; Polar needs only an account + product. |
 | Soft limits + "never lock away existing data" + toast explanations | **Yes** | Directly applies to TransPeek Pro gating (e.g. the live scroll re-translate Pro feature): when off, fall back to the free one-shot; never delete or hide what the user already has; explain the limit in the UI. |
 | Microsoft Store add-on as the Windows purchase path | **Yes, for Windows** | TransPeek-Windows already plans Velopack/GitHub distribution with the Store postponed — the Store add-on is the natural later step, exactly as Atlas does it (free Store app + paid add-on). |
 | AGPL honesty (build-from-source = Full) | **Already true — keep stating it** | TransPeek mac is AGPL-3.0 like Atlas. Do not pretend the lock is unbreakable; sell convenience + support + the Store build, and keep the trademark (name/logo) out of the AGPL grant, as Atlas does. |
@@ -164,7 +164,6 @@ Files viewed (sparse clone of the repo, `docs/images/screenshots/`): `atlas-stor
 
 - **Website hover/CSS implementation** (exact glow, blur, motion): not verifiable from text fetches; site source is not public. Needs a live browser look before copying any specific effect. What is verified is the structure, copy, and the screenshot-based visual system (§3).
 - **Lifetime Pro price**: the tier exists (10 PCs, future major upgrades — ToS 2026-11-05, /download) but no price was shown on any fetched page.
-- **Polar setup details for Manh** (account, product + license-key benefit setup, fees, VN payout): not researched — needs a Polar check before committing to it as the Pro backend.
 - **Atlas's live behavior** (activation flow, toast copy, offline grace in practice): verified in code, not run live — the app was not installed or run.
 - **Manh's live test of the Xiaomi scroll model / T2S retest / confetti + highlight builds**: unchanged, still awaiting him (separate threads, not part of this report).
 
@@ -186,35 +185,6 @@ Files viewed (sparse clone of the repo, `docs/images/screenshots/`): `atlas-stor
 | Extensions (declarative `extension.toml`, marketplace registry) | `docs/extensions.md` |
 | Website structure (hero → features → extensions → pricing → FAQ → footer) | atlasnative.com/ (fetched 2026-12-10) |
 | Website CSS/hover implementation | **Not verified** — site source not public; needs a live browser look |
-
-## 7. Follow-up 2026-12-10 — Polar as the Pro backend: does it work for a Vietnam seller?
-
-> Researched 2026-12-10 to close the §6 gap ("Polar setup details for Manh: not researched"). Sources: Polar's own supported-countries page (https://polar.sh/docs/merchant-of-record/supported-countries) for the Vietnam answer; fee figures from Polar's pricing page as quoted by third-party reviews that re-checked it in Dec 2026 (shortlisted.tools, paymentreview.com, creem.io) — **verify the fees on polar.sh/pricing before signing up**, they changed once already (4% + 40¢ → 5% + 50¢ on 27 May 2026).
-
-### 7.1 Verdict: yes, Polar works for Manh — and that is not obvious
-
-- **Vietnam is on Polar's payout list** (118 countries, via Stripe Connect Express). Polar's own page says explicitly: "Stripe Payments doesn't need to be available in your country" — Polar is the merchant of record and charges the customer; Connect Express is only the payout rail. Stripe itself does **not** support businesses based in Vietnam, so a direct Stripe setup would have needed a US entity workaround; Polar removes that.
-- **No monthly fee to start.** Starter: $0/month, 5% + 50¢ per sale. Pro ($20/mo, 3.8% + 40¢) only pays for itself above ~$1,400/month in sales — far above Manh's early volume, so Starter is the right start.
-- **License keys are a native benefit**, not an add-on: brandable prefix, activation limits, expiry for one-time purchases, auto-revocation when a subscription ends, validated through Polar's public API / customer portal (`https://api.polar.sh/v1/customer-portal/license-keys`) — exactly the flow Atlas uses, so the Atlas code in §2.2 is a working template, not just an idea.
-- **Getting paid:** manual withdrawals, $10 minimum (USD), 7-day settlement delay for organisations created on or after 12 May 2026, payout reaches the bank 4–7 business days after withdrawal. Stripe payout fees pass through at cost: $2 in any month with a withdrawal + 0.25% + 25¢ per payout + 0.25%–1% currency conversion. Account review before the first payout (product + checkout + identity verification with ID + selfie via Stripe Identity) can take up to 14 days — start it early, not on launch day.
-- **Caveats from reviews:** payouts stay off until the account passes review and later reviews as sales grow can hold payouts again; Trustpilot reviewers (1.7/27) mostly complain about held funds/offboarding. Treat as a risk to know, not a blocker.
-
-### 7.2 The fee math at Manh's price — the fixed 50¢ bites
-
-Manh's Pro target is 99k–199k VND ≈ $3.80–$7.60. Polar Starter, assuming a non-US card (+1.5% — most buyers):
-
-| Price | Polar fee (5% + 50¢ + 1.5% intl) | Net before payout fees | Fee share |
-|---|---|---|---|
-| $3.80 (99k) | ~$0.75 | ~$3.05 | ~20% |
-| $5.00 (~130k) | ~$0.83 | ~$4.18 | ~17% |
-| $7.60 (199k) | ~$0.99 | ~$6.61 | ~13% |
-| Atlas $13.99 (comparison) | ~$1.41 | ~$12.58 | ~10% |
-
-The 50¢ fixed fee is the problem at a low price, not the 5%: at $3.80 it alone is 13% of the sale. Two honest options, Manh's call: (a) price toward the top of his range (199k) where fees are ~13%; (b) keep 99k as a deliberate low price and accept ~20% fees as the cost of the "cheap on purpose" positioning — the Atlas report §2.3 already notes his price is below Atlas's VN Store price ($8.49 ≈ 220k) by choice. Note Paddle and Lemon Squeezy now charge the same 5% + 50¢, so switching MoR does not fix the fixed fee; Dodo Payments covers more seller countries (176 vs 118) but was not evaluated on fees here.
-
-### 7.3 What "yes, use Polar" would take (no account created yet)
-
-1. Create a Polar account + product "TransPeek Pro" (one-time purchase) with a license-key benefit, activation limit = number of machines (Atlas: 5).
 
 ## 8. Archive engine vs 7zz — Atlas is weaker (added 2026-12-10)
 
