@@ -345,8 +345,7 @@ struct FinderSettingsView: View {
     private func refresh() {
         let defaults = UserDefaults(suiteName: SeekZipAppGroup.suiteName) ?? .standard
         lastSeen = defaults.object(forKey: SeekZipAppGroup.finderSyncLastSeenKey) as? Date
-        isDefaultForZip = NSWorkspace.shared
-            .urlForApplication(toOpen: .zip) == Bundle.main.bundleURL
+        isDefaultForZip = Self.isDefaultForZip
     }
 
     /// Ask macOS to make SeekZip the default opener for every
@@ -355,6 +354,18 @@ struct FinderSettingsView: View {
     /// (The app registers as Alternate on purpose — it never
     /// steals the default at install time.)
     private func makeDefault() {
+        Self.makeDefault { failures in
+            defaultStatus = failures == 0
+                ? "Done — double-click an archive to browse it in SeekZip."
+                : "macOS kept the current default for \(failures) type(s)."
+            refresh()
+        }
+    }
+
+    /// Shared with the main-window banner: ask macOS to make
+    /// SeekZip the default opener for every declared archive
+    /// type. The system shows its own consent sheet.
+    static func makeDefault(completion: @escaping (Int) -> Void) {
         let extensions = ["zip", "7z", "rar", "tar", "gz", "tgz",
                           "bz2", "xz", "zst", "lz4", "iso", "dmg",
                           "cab", "wim"]
@@ -367,15 +378,15 @@ struct FinderSettingsView: View {
                 DispatchQueue.main.async {
                     if error != nil { failures += 1 }
                     remaining -= 1
-                    if remaining == 0 {
-                        defaultStatus = failures == 0
-                            ? "Done — double-click an archive to browse it in SeekZip."
-                            : "macOS kept the current default for \(failures) type(s)."
-                        refresh()
-                    }
+                    if remaining == 0 { completion(failures) }
                 }
             }
         }
+    }
+
+    static var isDefaultForZip: Bool {
+        NSWorkspace.shared.urlForApplication(toOpen: .zip)
+            == Bundle.main.bundleURL
     }
 
     /// Deep link straight to the Extensions pane; falls back to
@@ -789,6 +800,12 @@ struct BrowserView: View {
     // Recently opened archives (paths, newest first, max 10).
     @State private var recentArchives: [String] =
         UserDefaults.standard.stringArray(forKey: "recentArchives") ?? []
+    // Main-window hint shown until SeekZip is the default
+    // archive app or the user dismisses it for good.
+    @State private var isDefaultArchiveApp =
+        FinderSettingsView.isDefaultForZip
+    @AppStorage("dismissedDefaultBanner")
+    private var dismissedDefaultBanner = false
     // Name-conflict prompt before enqueueing an extract (item 7).
     @State private var conflictPrompt: ConflictPrompt?
     // M4: the persistent job queue (batch extract/create/test).
@@ -1162,6 +1179,36 @@ struct BrowserView: View {
         }
     }
 
+    /// One-line hint: double-clicking an archive still opens
+    /// another app. Dismissing hides it for good; the Settings
+    /// button remains.
+    private var defaultAppBanner: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "archivebox")
+                .foregroundStyle(.secondary)
+            Text("Double-clicking an archive opens another app.")
+                .font(.callout)
+            Button("Make SeekZip the Default") {
+                FinderSettingsView.makeDefault { _ in
+                    isDefaultArchiveApp = FinderSettingsView.isDefaultForZip
+                }
+            }
+            .controlSize(.small)
+            Spacer()
+            Button {
+                dismissedDefaultBanner = true
+            } label: {
+                Image(systemName: "xmark")
+            }
+            .buttonStyle(.plain)
+            .help("Don't show again")
+            .accessibilityLabel("Dismiss")
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.quaternary.opacity(0.5))
+    }
+
     private var statusLine: some View {
         // M6: the status line names the engine that handled the
         // archive (`ArchiveInfo.engine`, stamped by the router).
@@ -1419,6 +1466,9 @@ struct BrowserView: View {
             }
 
             Divider()
+            if !isDefaultArchiveApp && !dismissedDefaultBanner {
+                defaultAppBanner
+            }
             statusLine
         }
     }
