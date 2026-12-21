@@ -23,7 +23,7 @@
 
 | ID | Task | Notes |
 |----|------|-------|
-| PREMIUM-CUT | Redesign scope — DECIDED by Manh 2026-12-20 | Branch `feature/extract-conflicts-search`: 7 conflict sheet, 8 background search + debounce, 3 breadcrumb + Back/Forward, 5 multi-file Quick Look (Manh: do whatever is not too risky / heavy). Main: toolbar tidy done 2026-12-20 (commit `87dea99c`). Cut/deferred items with Muse advice live in the section below, pending Manh review. Free vs Premium for the branch still undecided. |
+| PREMIUM-CUT | Redesign scope — DECIDED by Manh 2026-12-20 | Branch `feature/extract-conflicts-search` DONE, CI #182 green 2026-12-20: 7 conflict sheet, 8 background search + debounce, 3 breadcrumb + Back/Forward, 5 multi-file Quick Look, safe UI polish (empty states, display-only inspector, password sheet, status counts, accessibility). Awaiting Manh live Mac test before merge; branch kept after merge. Main: toolbar tidy done 2026-12-20 (commit `87dea99c`, CI #176). Cut/deferred items with Muse advice live in the section below, pending Manh review. Free vs Premium for the branch still undecided. |
 | DIST-MAS | Mac App Store: yes/no, and when | Second distribution step after GitHub Releases + Homebrew (HANDOFF.md §8). Sandboxing affects engine bundling and file access. |
 
 ## OPEN — CI / engineering
