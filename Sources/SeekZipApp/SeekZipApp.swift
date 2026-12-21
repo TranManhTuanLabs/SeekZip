@@ -58,6 +58,7 @@ extension Notification.Name {
     static let seekZipQuickLookRequest = Notification.Name("seekzip.quickLookRequest")
     static let seekZipExtractAllRequest = Notification.Name("seekzip.extractAllRequest")
     static let seekZipToggleInspectorRequest = Notification.Name("seekzip.toggleInspectorRequest")
+    static let seekZipCommandPaletteRequest = Notification.Name("seekzip.commandPaletteRequest")
 }
 
 @main
@@ -117,6 +118,12 @@ struct SeekZipApp: App {
                 Button("Remove Selected", role: .destructive) {
                     NotificationCenter.default.post(name: .seekZipRemoveSelectedRequest, object: nil)
                 }
+            }
+            CommandGroup(after: .toolbar) {
+                Button("Command Palette…") {
+                    NotificationCenter.default.post(name: .seekZipCommandPaletteRequest, object: nil)
+                }
+                .keyboardShortcut("k", modifiers: .command)
             }
             CommandGroup(after: .sidebar) {
                 Button("Show/Hide Inspector") {
@@ -825,6 +832,11 @@ struct BrowserView: View {
         FinderSettingsView.isDefaultForZip
     @AppStorage("dismissedDefaultBanner")
     private var dismissedDefaultBanner = false
+    @State private var lastExtractDestination: URL?
+    @State private var showCommandPalette = false
+    @State private var typeSelectBuffer = ""
+    @State private var typeSelectDeadline = Date.distantPast
+    @State private var passwordVisible = false
     // Name-conflict prompt before enqueueing an extract (item 7).
     @State private var conflictPrompt: ConflictPrompt?
     // M4: the persistent job queue (batch extract/create/test).
@@ -1060,6 +1072,13 @@ struct BrowserView: View {
                     .disabled(entry.isDirectory)
                 Button("Extract Selected") { selection = [entry.path]; extractSelected() }
                 Button("Copy Path") { copyEntryPath(entry) }
+                if let crc = entry.crc {
+                    Button("Copy CRC-32") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(crc, forType: .string)
+                        status = "CRC-32 copied"
+                    }
+                }
                 Divider()
                 Button("Remove Selected", role: .destructive) { selection = [entry.path]; removeSelected() }
             }
@@ -1080,6 +1099,38 @@ struct BrowserView: View {
         }
         // Return opens the selected entry (same as double-click),
         // so opening is never mouse-only (HIG).
+        // Finder-style keyboard: type a name prefix to jump,
+        // Cmd-Up goes to the parent folder, Cmd-Down opens.
+        .onKeyPress(phases: .down) { press in
+            if press.modifiers.contains(.command) {
+                if press.key == .upArrow {
+                    navigateBack()
+                    return .handled
+                }
+                if press.key == .downArrow,
+                   let selected = selection.first,
+                   let entry = info?.entries.first(where: { $0.path == selected }) {
+                    openSelected(entry)
+                    return .handled
+                }
+                return .ignored
+            }
+            let typed = press.characters
+            guard typed.count == 1,
+                  let scalar = typed.unicodeScalars.first,
+                  CharacterSet.alphanumerics.contains(scalar)
+            else { return .ignored }
+            if Date() > typeSelectDeadline { typeSelectBuffer = "" }
+            typeSelectBuffer += typed.lowercased()
+            typeSelectDeadline = Date().addingTimeInterval(1)
+            if let match = shownEntries.first(where: {
+                displayName(for: $0).lowercased()
+                    .hasPrefix(typeSelectBuffer)
+            }) {
+                selection = [match.path]
+            }
+            return .handled
+        }
         .onKeyPress(.return) {
             if let selected = selection.first,
                let entry = info?.entries.first(where: { $0.path == selected }) {
@@ -1158,6 +1209,14 @@ struct BrowserView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(24)
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(style: StrokeStyle(lineWidth: 1.5,
+                                                 dash: [6, 4]))
+                .foregroundStyle(dropTargeted
+                                 ? Color.accentColor : Color.secondary.opacity(0.4))
+                .padding(16)
+        }
     }
 
     /// Shown when the current folder or search has no rows.
@@ -1211,10 +1270,10 @@ struct BrowserView: View {
                         inspectorRow("CRC-32", crc)
                     }
                     inspectorRow("Encrypted", entry.isEncrypted ? "Yes" : "No")
+                } else if selection.isEmpty, let info {
+                    archiveCard(info)
                 } else {
-                    Text(selection.isEmpty
-                         ? "Select an entry to see its details."
-                         : "\(selection.count) entries selected.")
+                    Text("\(selection.count) entries selected.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -1222,6 +1281,52 @@ struct BrowserView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
+        }
+    }
+
+    /// Archive-level card (Bandizip-style): format, entry
+    /// count, compression ratio bar, encryption, encoding.
+    @ViewBuilder
+    private func archiveCard(_ info: ArchiveInfo) -> some View {
+        let packed = info.entries.reduce(UInt64(0)) { $0 + $1.packedSize }
+        let encrypted = info.entries.filter(\.isEncrypted).count
+        Image(systemName: "archivebox")
+            .font(.system(size: 36))
+            .foregroundStyle(.secondary)
+        Text(archiveURL?.lastPathComponent ?? "Archive")
+            .font(.headline)
+            .textSelection(.enabled)
+        inspectorRow("Format", info.format.uppercased())
+        inspectorRow("Entries", "\(info.entries.count)")
+        inspectorRow("Size", ByteCountFormatter.string(
+            fromByteCount: Int64(info.totalUncompressed), countStyle: .file))
+        if packed > 0, info.totalUncompressed > 0 {
+            let ratio = Double(packed) / Double(info.totalUncompressed)
+            inspectorRow("Packed", ByteCountFormatter.string(
+                fromByteCount: Int64(packed), countStyle: .file)
+                + " (\(Int(ratio * 100))%)")
+            ProgressView(value: min(ratio, 1))
+                .progressViewStyle(.linear)
+        }
+        inspectorRow("Encrypted entries", "\(encrypted)")
+        if let codepage = effectiveCodepage,
+           let choice = FilenameEncoding.choice(forCodepage: codepage) {
+            inspectorRow("Filename encoding", choice.name)
+        }
+        Button("Copy SHA-256 of Archive") { copyArchiveSHA256() }
+            .controlSize(.small)
+    }
+
+    private func copyArchiveSHA256() {
+        guard let archiveURL else { return }
+        Task.detached(priority: .userInitiated) {
+            guard let data = try? Data(contentsOf: archiveURL) else { return }
+            let hex = SHA256.hex(of: data)
+            await MainActor.run {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(hex, forType: .string)
+                status = "SHA-256 copied"
+            }
         }
     }
 
@@ -1271,6 +1376,45 @@ struct BrowserView: View {
         .background(.quaternary.opacity(0.5))
     }
 
+    /// "3 selected · 45 MB · 12 MB packed" (PeaZip-style totals).
+    private var selectionSummary: String {
+        let selected = (info?.entries ?? []).filter {
+            selection.contains($0.path)
+        }
+        let size = selected.reduce(UInt64(0)) { $0 + $1.size }
+        let packed = selected.reduce(UInt64(0)) { $0 + $1.packedSize }
+        var summary = "\(selection.count) selected · " +
+            ByteCountFormatter.string(fromByteCount: Int64(size),
+                                      countStyle: .file)
+        if packed > 0 {
+            summary += " · " + ByteCountFormatter.string(
+                fromByteCount: Int64(packed), countStyle: .file) + " packed"
+        }
+        return summary
+    }
+
+    /// Command palette (Atlas-style, Cmd-K): every action in
+    /// one searchable list, so nothing hides in the More menu.
+    private var commandPalette: some View {
+        CommandPaletteView(actions: paletteActions)
+    }
+
+    private var paletteActions: [PaletteAction] {
+        [
+            PaletteAction(title: "Open Archive…", shortcut: "⌘O") { openArchive() },
+            PaletteAction(title: "New Archive…", shortcut: "⌘⇧N") { createNewArchive() },
+            PaletteAction(title: "Extract Selected", shortcut: "⌘E") { extractSelected() },
+            PaletteAction(title: "Extract All", shortcut: "⌘⇧E") { extractAll() },
+            PaletteAction(title: "Add Files…", shortcut: "") { addFiles() },
+            PaletteAction(title: "Quick Look", shortcut: "Space") { quickLookSelected() },
+            PaletteAction(title: "Verify Archive", shortcut: "") { verifyArchive() },
+            PaletteAction(title: "Convert Archive…", shortcut: "") { convertArchive() },
+            PaletteAction(title: "Remove Selected", shortcut: "") { removeSelected() },
+            PaletteAction(title: "Show/Hide Inspector", shortcut: "⌥⌘I") { showInspector.toggle() },
+            PaletteAction(title: "Settings…", shortcut: "⌘,") { showSettings = true },
+        ]
+    }
+
     private var statusLine: some View {
         // M6: the status line names the engine that handled the
         // archive (`ArchiveInfo.engine`, stamped by the router).
@@ -1279,9 +1423,17 @@ struct BrowserView: View {
             if isFiltering { ProgressView().controlSize(.small) }
             Text(status + (info?.engine.map { " · engine: \($0)" } ?? ""))
                 .lineLimit(1)
+            if let lastExtractDestination {
+                Button("Show in Finder") {
+                    NSWorkspace.shared.activateFileViewerSelecting(
+                        [lastExtractDestination])
+                }
+                .buttonStyle(.link)
+                .font(.footnote)
+            }
             Spacer()
             if !selection.isEmpty {
-                Text("\(selection.count) selected")
+                Text(selectionSummary)
             } else if !filter.isEmpty {
                 Text("\(shownEntries.count) shown")
             }
@@ -1430,6 +1582,7 @@ struct BrowserView: View {
         .onReceive(NotificationCenter.default.publisher(for: .seekZipQuickLookRequest)) { _ in quickLookSelected() }
         .onReceive(NotificationCenter.default.publisher(for: .seekZipExtractAllRequest)) { _ in extractAll() }
         .onReceive(NotificationCenter.default.publisher(for: .seekZipToggleInspectorRequest)) { _ in showInspector.toggle() }
+        .onReceive(NotificationCenter.default.publisher(for: .seekZipCommandPaletteRequest)) { _ in showCommandPalette = true }
         // "Add to Archive…" from the Finder extension: the
         // extension wrote the selection to the App Group and opened
         // the app; the file is consumed here. Checked both when the
@@ -1474,6 +1627,7 @@ struct BrowserView: View {
             }
         }
         .sheet(isPresented: $showPasswordPrompt) { passwordSheet }
+        .sheet(isPresented: $showCommandPalette) { commandPalette }
         // Drag files in from Finder: an archive opens, files are
         // added to the open archive, or start a new archive.
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
@@ -1555,9 +1709,26 @@ struct BrowserView: View {
                         .truncationMode(.middle)
                 }
             }
-            SecureField("Password", text: $passwordInput)
-                .textFieldStyle(.roundedBorder)
-                .onSubmit { submitPassword() }
+            HStack(spacing: 6) {
+                if passwordVisible {
+                    TextField("Password", text: $passwordInput)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit { submitPassword() }
+                } else {
+                    SecureField("Password", text: $passwordInput)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit { submitPassword() }
+                }
+                Button {
+                    passwordVisible.toggle()
+                } label: {
+                    Image(systemName: passwordVisible ? "eye.slash" : "eye")
+                }
+                .buttonStyle(.plain)
+                .help(passwordVisible ? "Hide password" : "Show password")
+                .accessibilityLabel(passwordVisible
+                                    ? "Hide password" : "Show password")
+            }
             if passwordPromptWrong {
                 Label("Wrong password — try again.", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.red)
@@ -2374,6 +2545,7 @@ struct BrowserView: View {
             conflictResolutions: resolutions.mapValues(\.rawValue),
             filenameCodepage: effectiveCodepage))
         refreshQueue()
+        lastExtractDestination = destination
         status = entries.map {
             "Queued extraction of \($0.count) entries to \(destination.path)"
         } ?? "Queued extraction to \(destination.path)"
@@ -2443,6 +2615,60 @@ struct BrowserView: View {
     private func clearRecents() {
         recentArchives = []
         UserDefaults.standard.removeObject(forKey: "recentArchives")
+    }
+}
+
+/// One command-palette row: title, shortcut hint, action.
+struct PaletteAction: Identifiable {
+    let id = UUID()
+    let title: String
+    let shortcut: String
+    let run: () -> Void
+}
+
+/// Searchable action list; Enter runs the first match.
+struct CommandPaletteView: View {
+    let actions: [PaletteAction]
+    @State private var query = ""
+    @Environment(\.dismiss) private var dismiss
+
+    private var matches: [PaletteAction] {
+        query.isEmpty ? actions : actions.filter {
+            $0.title.localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TextField("Type a command…", text: $query)
+                .textFieldStyle(.plain)
+                .font(.title3)
+                .padding(12)
+                .onSubmit {
+                    if let first = matches.first {
+                        dismiss()
+                        first.run()
+                    }
+                }
+            Divider()
+            List(matches) { action in
+                Button {
+                    dismiss()
+                    action.run()
+                } label: {
+                    HStack {
+                        Text(action.title)
+                        Spacer()
+                        Text(action.shortcut)
+                            .foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .listStyle(.plain)
+        }
+        .frame(width: 440, height: 360)
     }
 }
 
