@@ -1565,7 +1565,14 @@ struct BrowserView: View {
     // Split into pieces: one giant body expression made the
     // Release compiler give up type-checking (CI #177).
     var body: some View {
-        content
+        lifecycleLayer
+    }
+
+    // Notification receivers, split from `body`/`content`:
+    // one giant modifier chain times out the type-checker
+    // (CI #177, again #187).
+    private var notificationLayer: some View {
+        sheetLayer
         // M7: an archive opened from Finder (double-click / extension)
         // arrives via the app delegate as a notification.
         .onReceive(NotificationCenter.default.publisher(for: .seekZipOpenArchive)) { note in
@@ -1589,6 +1596,10 @@ struct BrowserView: View {
         // app becomes active and on appear (in case it was written
         // while the app was already running).
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in consumePendingCreate() }
+    }
+
+    private var lifecycleLayer: some View {
+        notificationLayer
         .onAppear { consumePendingCreate() }
         // Background search triggers: typing debounces, everything
         // else (sort change, listing snapshots, listing finished)
@@ -1597,6 +1608,7 @@ struct BrowserView: View {
         .onChange(of: sortOrder) { scheduleShownEntriesUpdate(debounce: false) }
         .onChange(of: info?.entries.count) { scheduleShownEntriesUpdate(debounce: false) }
         .onChange(of: isLoadingList) { scheduleShownEntriesUpdate(debounce: false) }
+
     }
 
     private var content: some View {
@@ -1618,6 +1630,12 @@ struct BrowserView: View {
         // way macOS apps do it. The search field (`.searchable`)
         // and the sort picker sit in the same strip.
         .toolbar { mainToolbar }
+    }
+
+    // Sheets + drag-and-drop, split from `content` for the
+    // type-checker (CI #187).
+    private var sheetLayer: some View {
+        content
         .sheet(item: $conflictPrompt) { prompt in
             ConflictSheetView(prompt: prompt) { resolutions in
                 enqueueExtract(archiveURL: prompt.archiveURL,
