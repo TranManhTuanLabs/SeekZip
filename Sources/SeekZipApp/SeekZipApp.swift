@@ -29,6 +29,13 @@ import SeekZipCore
 /// Sync extension's "Open with SeekZip") delivers its URL through the
 /// app delegate; the browser picks it up via notification.
 final class SeekZipAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Remember window size/position across launches.
+        DispatchQueue.main.async {
+            NSApp.windows.first?.setFrameAutosaveName("SeekZipMainWindow")
+        }
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first else { return }
         NotificationCenter.default.post(name: .seekZipOpenArchive, object: url)
@@ -49,6 +56,8 @@ extension Notification.Name {
     static let seekZipAddFilesRequest = Notification.Name("seekzip.addFilesRequest")
     static let seekZipRemoveSelectedRequest = Notification.Name("seekzip.removeSelectedRequest")
     static let seekZipQuickLookRequest = Notification.Name("seekzip.quickLookRequest")
+    static let seekZipExtractAllRequest = Notification.Name("seekzip.extractAllRequest")
+    static let seekZipToggleInspectorRequest = Notification.Name("seekzip.toggleInspectorRequest")
 }
 
 @main
@@ -87,6 +96,10 @@ struct SeekZipApp: App {
                     NotificationCenter.default.post(name: .seekZipExtractSelectedRequest, object: nil)
                 }
                 .keyboardShortcut("e", modifiers: .command)
+                Button("Extract All") {
+                    NotificationCenter.default.post(name: .seekZipExtractAllRequest, object: nil)
+                }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
                 Button("Quick Look") {
                     NotificationCenter.default.post(name: .seekZipQuickLookRequest, object: nil)
                 }
@@ -104,6 +117,12 @@ struct SeekZipApp: App {
                 Button("Remove Selected", role: .destructive) {
                     NotificationCenter.default.post(name: .seekZipRemoveSelectedRequest, object: nil)
                 }
+            }
+            CommandGroup(after: .sidebar) {
+                Button("Show/Hide Inspector") {
+                    NotificationCenter.default.post(name: .seekZipToggleInspectorRequest, object: nil)
+                }
+                .keyboardShortcut("i", modifiers: [.command, .option])
             }
         }
     }
@@ -920,8 +939,34 @@ struct BrowserView: View {
         .padding(.bottom, 2)
     }
 
+    /// Column header matching the row layout below (the safe
+    /// half of the Table redesign: aligned columns without
+    /// replacing List, whose selection is proven).
+    private var columnHeader: some View {
+        HStack(spacing: 8) {
+            Text("Name")
+            Spacer()
+            Text("Size").frame(width: 90, alignment: .trailing)
+            Text("Packed").frame(width: 90, alignment: .trailing)
+            Text("Modified").frame(width: 130, alignment: .trailing)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+    }
+
     private var fileList: some View {
-        List(shownEntries, selection: $selection) { entry in
+        VStack(spacing: 0) {
+            columnHeader
+            Divider()
+            entryList
+        }
+    }
+
+    private var entryList: some View {
+        List(selection: $selection) {
+          ForEach(Array(shownEntries.enumerated()), id: \.element.path) { index, entry in
             HStack {
                 Image(systemName: entry.isDirectory ? "folder"
                     : entry.isArchive ? "archivebox" : "doc")
@@ -931,16 +976,32 @@ struct BrowserView: View {
                         .foregroundStyle(.secondary)
                 }
                 Text(displayName(for: entry))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
                 Spacer()
-                // M5: CRC-32 from the listing (— when the format
-                // does not report one); `verify` re-checks it.
-                Text(entry.crc ?? "—")
-                    .font(.system(.caption, design: .monospaced))
+                // Aligned numeric columns (CRC lives in the
+                // inspector now); monospaced digits keep the
+                // column edges straight while scrolling.
+                Text(entry.isDirectory ? "—" : ByteCountFormatter.string(
+                    fromByteCount: Int64(entry.size), countStyle: .file))
+                    .frame(width: 90, alignment: .trailing)
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
-                Text(ByteCountFormatter.string(fromByteCount: Int64(entry.size),
-                                               countStyle: .file))
+                Text(entry.isDirectory || entry.packedSize == 0 ? "—"
+                     : ByteCountFormatter.string(
+                        fromByteCount: Int64(entry.packedSize), countStyle: .file))
+                    .frame(width: 90, alignment: .trailing)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                Text(entry.modified?.formatted(date: .abbreviated,
+                                              time: .shortened) ?? "—")
+                    .frame(width: 130, alignment: .trailing)
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
+            .listRowBackground(index.isMultiple(of: 2)
+                               ? Color.clear
+                               : Color.primary.opacity(0.04))
             .tag(entry.path)
             // The whole row is the hit target, not just the
             // text: without a content shape, SwiftUI only
@@ -1002,6 +1063,7 @@ struct BrowserView: View {
                 Divider()
                 Button("Remove Selected", role: .destructive) { selection = [entry.path]; removeSelected() }
             }
+          }
         }
         // Space opens Quick Look for the selected entry (the
         // native QLPreviewPanel, same as the context-menu
@@ -1313,15 +1375,16 @@ struct BrowserView: View {
                     Label("Filename Encoding", systemImage: "textformat")
                 }
                 .disabled(archiveURL == nil)
-                Divider()
-                Button { showInspector.toggle() } label: {
-                    Label(showInspector ? "Hide Inspector" : "Show Inspector",
-                          systemImage: "sidebar.right")
-                }
             } label: {
                 Label("More", systemImage: "ellipsis.circle")
             }
             .help("More archive actions")
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Button { showInspector.toggle() } label: {
+                Label("Inspector", systemImage: "sidebar.right")
+            }
+            .help(showInspector ? "Hide Inspector" : "Show Inspector")
         }
         ToolbarItem(placement: .primaryAction) {
             Picker("Sort", selection: $sortOrder) {
@@ -1365,6 +1428,8 @@ struct BrowserView: View {
         .onReceive(NotificationCenter.default.publisher(for: .seekZipAddFilesRequest)) { _ in addFiles() }
         .onReceive(NotificationCenter.default.publisher(for: .seekZipRemoveSelectedRequest)) { _ in removeSelected() }
         .onReceive(NotificationCenter.default.publisher(for: .seekZipQuickLookRequest)) { _ in quickLookSelected() }
+        .onReceive(NotificationCenter.default.publisher(for: .seekZipExtractAllRequest)) { _ in extractAll() }
+        .onReceive(NotificationCenter.default.publisher(for: .seekZipToggleInspectorRequest)) { _ in showInspector.toggle() }
         // "Add to Archive…" from the Finder extension: the
         // extension wrote the selection to the App Group and opened
         // the app; the file is consumed here. Checked both when the
