@@ -119,6 +119,10 @@ public protocol ArchiveEngine: AnyObject, Sendable {
     /// False when the engine's binaries are not installed — the
     /// router skips such engines instead of failing.
     var isAvailable: Bool { get }
+    /// Legacy ZIP filename codepage override (7-Zip `-mcp`),
+    /// set from FilenameEncoding detection or the user's manual
+    /// choice. Engines that cannot honour it ignore it.
+    var filenameCodepage: Int? { get set }
 
     func list(archive: URL, password: String?,
               control: JobControl?) throws -> ArchiveInfo
@@ -171,6 +175,11 @@ public protocol ArchiveEngine: AnyObject, Sendable {
 }
 
 public extension ArchiveEngine {
+    public var filenameCodepage: Int? {
+        get { nil }
+        set { }
+    }
+
     /// Default: conflict decisions are ignored and extraction
     /// replaces, as the plain `extract` always has. Engines with
     /// a staging move (7zz, XAD) override this to honour them.
@@ -410,6 +419,13 @@ public final class EngineRouter: ArchiveEngine, @unchecked Sendable {
             notes: ["Routes across \(engines.count) engines; see `seekzip engines` for the per-engine matrix."])
     }
     public var isAvailable: Bool { engines.contains { $0.isAvailable } }
+
+    /// Forwarded to all engines; only 7zz acts on it (XAD's
+    /// unar has its own `-e` flag, not wired yet).
+    public var filenameCodepage: Int? {
+        get { engines.first?.filenameCodepage }
+        set { for engine in engines { engine.filenameCodepage = newValue } }
+    }
 
     public init(engines: [any ArchiveEngine]) {
         self.engines = engines

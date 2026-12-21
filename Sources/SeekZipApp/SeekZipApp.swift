@@ -336,11 +336,31 @@ struct FinderSettingsView: View {
     }
 }
 
+/// General preferences: extraction behaviour.
+struct GeneralSettingsView: View {
+    @AppStorage("smartExtraction") private var smartExtraction = true
+
+    var body: some View {
+        Form {
+            Toggle("Smart extraction", isOn: $smartExtraction)
+            Text("Extract All puts a messy archive into a folder named after the archive, instead of spilling loose files into the destination. A single top-level folder extracts as-is.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .formStyle(.grouped)
+        .padding()
+    }
+}
+
 struct SettingsView: View {
     @ObservedObject var settings: EngineSettings
 
     var body: some View {
         TabView {
+            ScrollView {
+                GeneralSettingsView()
+            }
+            .tabItem { Label("General", systemImage: "slider.horizontal.3") }
             // All tabs scroll, so nothing is ever clipped in
             // the fixed-size popover. The About tab keeps its
             // centered layout via minHeight: when the content
@@ -708,6 +728,16 @@ struct BrowserView: View {
     @State private var showPreview = false
     // Display-only inspector panel (polish batch, 2026-12-20).
     @State private var showInspector = false
+    // Legacy ZIP filename encoding: detected codepage, plus the
+    // user's manual override for this archive (nil = auto).
+    @State private var detectedCodepage: Int?
+    @State private var encodingOverride: Int?
+    // Smart extraction: whole-archive extracts land in a folder
+    // named after the archive when the top level is messy.
+    @AppStorage("smartExtraction") private var smartExtraction = true
+    // Recently opened archives (paths, newest first, max 10).
+    @State private var recentArchives: [String] =
+        UserDefaults.standard.stringArray(forKey: "recentArchives") ?? []
     // Name-conflict prompt before enqueueing an extract (item 7).
     @State private var conflictPrompt: ConflictPrompt?
     // M4: the persistent job queue (batch extract/create/test).
@@ -1104,10 +1134,24 @@ struct BrowserView: View {
     @ToolbarContentBuilder
     private var mainToolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            Button { openArchive() } label: {
+            Menu {
+                Button("Open Archive…") { openArchive() }
+                if !recentArchives.isEmpty {
+                    Divider()
+                    ForEach(recentArchives, id: \.self) { path in
+                        Button(URL(fileURLWithPath: path).lastPathComponent) {
+                            openArchive(URL(fileURLWithPath: path))
+                        }
+                    }
+                    Divider()
+                    Button("Clear Recent") { clearRecents() }
+                }
+            } label: {
                 Label("Open Archive", systemImage: "folder")
+            } primaryAction: {
+                openArchive()
             }
-            .help("Open an archive…")
+            .help("Open an archive… (menu: recent archives)")
         }
         ToolbarItem(placement: .navigation) {
             Button { createNewArchive() } label: {
@@ -1142,6 +1186,33 @@ struct BrowserView: View {
                 .disabled(archiveURL == nil)
                 Button { convertArchive() } label: {
                     Label("Convert", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .disabled(archiveURL == nil)
+                Button { extractAll() } label: {
+                    Label("Extract All", systemImage: "square.and.arrow.down.on.square")
+                }
+                .disabled(archiveURL == nil)
+                Divider()
+                Menu {
+                    Button {
+                        setEncodingOverride(nil)
+                    } label: {
+                        Label(autoEncodingLabel,
+                              systemImage: encodingOverride == nil
+                                  ? "checkmark" : "textformat")
+                    }
+                    Divider()
+                    ForEach(FilenameEncoding.choices) { choice in
+                        Button {
+                            setEncodingOverride(choice.codepage)
+                        } label: {
+                            Label(choice.name,
+                                  systemImage: encodingOverride == choice.codepage
+                                      ? "checkmark" : "textformat")
+                        }
+                    }
+                } label: {
+                    Label("Filename Encoding", systemImage: "textformat")
                 }
                 .disabled(archiveURL == nil)
                 Divider()
@@ -1591,6 +1662,11 @@ struct BrowserView: View {
     /// instead of failing with a bare status line.
     private func openArchive(_ url: URL, password: String? = nil) {
         archiveURL = url
+        recordRecent(url)
+        // A manual encoding choice belongs to one archive; a new
+        // archive starts from auto-detection again.
+        if password == nil { encodingOverride = nil }
+        detectedCodepage = FilenameEncoding.detectCodepage(archive: url)
         nestedPath = []
         preview = nil
         showPreview = false
@@ -1613,6 +1689,7 @@ struct BrowserView: View {
             status = "No engine available"
             return
         }
+        router.filenameCodepage = effectiveCodepage
         isLoadingList = true
         status = "Loading…"
         let physicalSize: UInt64
@@ -2122,16 +2199,84 @@ struct BrowserView: View {
     /// Enqueue the extract job with the user's conflict decisions
     /// stored on it, so they survive an app relaunch with the job.
     private func enqueueExtract(archiveURL: URL, destination: URL,
-                                entries: [String],
+                                entries: [String]?,
                                 resolutions: [String: ConflictResolution]) {
         guard let queue = makeQueue() else { return }
         queue.enqueue(JobDescriptor(
             kind: .extract, archive: archiveURL.path,
             destination: destination.path, entries: entries,
-            conflictResolutions: resolutions.mapValues(\.rawValue)))
+            conflictResolutions: resolutions.mapValues(\.rawValue),
+            filenameCodepage: effectiveCodepage))
         refreshQueue()
-        status = "Queued extraction of \(entries.count) entries to \(destination.path)"
+        status = entries.map {
+            "Queued extraction of \($0.count) entries to \(destination.path)"
+        } ?? "Queued extraction to \(destination.path)"
         runQueueInBackground()
+    }
+
+    /// The codepage in force: manual override wins over detection.
+    private var effectiveCodepage: Int? {
+        encodingOverride ?? detectedCodepage
+    }
+
+    private var autoEncodingLabel: String {
+        if let detectedCodepage,
+           let choice = FilenameEncoding.choice(forCodepage: detectedCodepage) {
+            return "Auto (detected: \(choice.name))"
+        }
+        return "Auto"
+    }
+
+    /// Apply a manual encoding choice (nil = back to auto) and
+    /// relist so names update immediately.
+    private func setEncodingOverride(_ codepage: Int?) {
+        encodingOverride = codepage
+        if let archiveURL {
+            loadTopLevelListing(url: archiveURL)
+        }
+    }
+
+    /// Extract the whole archive, smart-foldered when enabled:
+    /// a messy top level lands in a folder named after the
+    /// archive instead of spilling into the destination.
+    private func extractAll() {
+        guard let archiveURL, makeQueue() != nil else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.prompt = "Extract Here"
+        guard panel.runModal() == .OK, var dest = panel.url else { return }
+        if smartExtraction,
+           let folder = SmartExtraction.targetFolder(
+               archive: archiveURL, entries: info?.entries ?? [],
+               destination: dest) {
+            dest = folder
+        }
+        let conflicts = ExtractConflicts.scan(
+            entries: info?.entries ?? [], selected: nil, destination: dest)
+        if conflicts.isEmpty {
+            enqueueExtract(archiveURL: archiveURL, destination: dest,
+                           entries: nil, resolutions: [:])
+        } else {
+            conflictPrompt = ConflictPrompt(
+                archiveURL: archiveURL, destination: dest, entries: nil,
+                conflicts: conflicts,
+                resolutions: Dictionary(uniqueKeysWithValues:
+                    conflicts.map { ($0, ConflictResolution.keepBoth) }))
+        }
+    }
+
+    /// Remember an opened archive for the Open menu (max 10).
+    private func recordRecent(_ url: URL) {
+        var recents = recentArchives.filter { $0 != url.path }
+        recents.insert(url.path, at: 0)
+        recentArchives = Array(recents.prefix(10))
+        UserDefaults.standard.set(recentArchives, forKey: "recentArchives")
+    }
+
+    private func clearRecents() {
+        recentArchives = []
+        UserDefaults.standard.removeObject(forKey: "recentArchives")
     }
 }
 
@@ -2140,7 +2285,8 @@ struct ConflictPrompt: Identifiable {
     let id = UUID()
     var archiveURL: URL
     var destination: URL
-    var entries: [String]
+    /// nil = whole archive (Extract All).
+    var entries: [String]?
     var conflicts: [String]
     var resolutions: [String: ConflictResolution]
 }

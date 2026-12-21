@@ -98,6 +98,8 @@ public struct JobDescriptor: Codable, Sendable, Identifiable {
     /// (`ConflictResolution` raw values), decided in the UI before
     /// enqueueing so they survive a relaunch with the job.
     public var conflictResolutions: [String: String]?
+    /// Extract/test: legacy ZIP filename codepage override.
+    public var filenameCodepage: Int?
     /// Create: source paths.
     public var sources: [String]?
     /// Create: "zip" or "7z".
@@ -107,6 +109,7 @@ public struct JobDescriptor: Codable, Sendable, Identifiable {
     public init(id: UUID = UUID(), kind: JobKind, archive: String,
                 destination: String? = nil, entries: [String]? = nil,
                 conflictResolutions: [String: String]? = nil,
+                filenameCodepage: Int? = nil,
                 sources: [String]? = nil, format: String? = nil,
                 createdAt: Date = Date()) {
         self.id = id
@@ -115,6 +118,7 @@ public struct JobDescriptor: Codable, Sendable, Identifiable {
         self.destination = destination
         self.entries = entries
         self.conflictResolutions = conflictResolutions
+        self.filenameCodepage = filenameCodepage
         self.sources = sources
         self.format = format
         self.createdAt = createdAt
@@ -345,6 +349,8 @@ public final class JobQueue: @unchecked Sendable {
         }
         let password = synchronized { passwords[id] }
         let descriptor = record.descriptor
+        // The job's codepage rides across relaunches with it.
+        engine.filenameCodepage = descriptor.filenameCodepage
         let archiveURL = URL(fileURLWithPath: descriptor.archive)
 
         do {

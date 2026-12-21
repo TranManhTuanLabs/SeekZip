@@ -66,6 +66,9 @@ public enum CompressionPreset: String, CaseIterable {
 public final class SevenZipEngine: ArchiveEngine, @unchecked Sendable {
     public let binaryURL: URL
 
+    /// Legacy ZIP filename codepage (`-mcp`), nil = 7zz default.
+    public var filenameCodepage: Int?
+
     public var id: EngineID { .sevenZip }
 
     /// The 7zz capability matrix (also used for the "not installed"
@@ -256,6 +259,7 @@ public final class SevenZipEngine: ArchiveEngine, @unchecked Sendable {
                               onEntry: (ArchiveEntry) -> Bool) throws -> ArchiveInfo {
         let password = resolvePassword(for: archive, explicit: password)
         var args = ["l", "-slt", "-sccUTF-8"]
+        if let filenameCodepage { args.append("-mcp=\(filenameCodepage)") }
         if let password { args.append("-p\(password)") }
         args.append(archive.path)
 
@@ -424,6 +428,7 @@ public final class SevenZipEngine: ArchiveEngine, @unchecked Sendable {
                                  password: String?,
                                  onChunk: (Data) -> Bool) throws -> (completed: Bool, bytes: UInt64) {
         var args = ["e", "-so", "-y", "-sccUTF-8"]
+        if let filenameCodepage { args.append("-mcp=\(filenameCodepage)") }
         if let password { args.append("-p\(password)") }
         args.append(archive.path)
         // The entry name goes through a @listfile, not argv (see
@@ -491,6 +496,7 @@ public final class SevenZipEngine: ArchiveEngine, @unchecked Sendable {
                      onProgress: ((JobProgress) -> Void)? = nil) throws {
         let password = resolvePassword(for: archive, explicit: password)
         var args = ["t"]
+        if let filenameCodepage { args.append("-mcp=\(filenameCodepage)") }
         if let password { args.append("-p\(password)") }
         args.append(archive.path)
         let (code, output) = try run(args, control: control,
@@ -549,6 +555,7 @@ public final class SevenZipEngine: ArchiveEngine, @unchecked Sendable {
                                                 withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: staging) }
         var args = ["x", "-y", "-sccUTF-8", "-o\(staging.path)"]
+        if let filenameCodepage { args.append("-mcp=\(filenameCodepage)") }
         if let password { args.append("-p\(password)") }
         args.append(archive.path)
         // Selected entry names go through a @listfile when possible:

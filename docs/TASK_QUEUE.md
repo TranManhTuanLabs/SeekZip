@@ -23,7 +23,7 @@
 
 | ID | Task | Notes |
 |----|------|-------|
-| PREMIUM-CUT | Redesign scope — DECIDED by Manh 2026-12-20 | Branch `feature/extract-conflicts-search`: 7 conflict sheet, 8 background search + debounce, 3 breadcrumb + Back/Forward, 5 multi-file Quick Look (Manh: do whatever is not too risky / heavy). Main: toolbar tidy done 2026-12-20 (commit `87dea99c`). Cut/deferred items with Muse advice live in the section below, pending Manh review. Free vs Premium for the branch still undecided. |
+| PREMIUM-CUT | Redesign scope — DECIDED by Manh 2026-12-20 | Branch `feature/extract-conflicts-search` DONE, CI #182 green 2026-12-20, plus 2026-12-21 batch (Manh: do all): legacy ZIP filename-encoding auto-detect (central-directory raw names, decoded-plausibility scoring, 7zz `-mcp`, manual override in More menu, codepage persisted on extract jobs), smart extraction (Extract All into archive-named folder when top level is messy, Settings → General toggle, default on), Open Recent menu (10 archives). Awaiting CI + live Mac test: 7 conflict sheet, 8 background search + debounce, 3 breadcrumb + Back/Forward, 5 multi-file Quick Look, safe UI polish (empty states, display-only inspector, password sheet, status counts, accessibility). Awaiting Manh live Mac test before merge; branch kept after merge. Main: toolbar tidy done 2026-12-20 (commit `87dea99c`, CI #176). Cut/deferred items with Muse advice live in the section below, pending Manh review. Free vs Premium for the branch still undecided. |
 | DIST-MAS | Mac App Store: yes/no, and when | Second distribution step after GitHub Releases + Homebrew (HANDOFF.md §8). Sandboxing affects engine bundling and file access. |
 
 ## OPEN — CI / engineering
@@ -48,7 +48,14 @@ to OPEN needs Manh's explicit say-so.
 | 6 Full-screen slideshow | Cut | Keep cut. | Native Quick Look (Space) already presents images better; item 5 (multi-file Quick Look) replaces it. Building a viewer breaks native-first. |
 | Column view (Finder-style) | Cut (2026-11-13) | Keep cut. | Needs AppKit NSBrowser bridging — the most expensive item in the redesign. Breadcrumb + Back/Forward (item 3, doing) covers deep browsing. |
 | Gallery view | Cut (2026-11-13) | Keep cut. | Grid slideshow; same reasoning as item 6 — Quick Look covers image viewing. |
-| Drag entry out to Finder (file promise) | Deferred (2026-11-13) | Defer, but this is the most worthwhile deferred item. Do after branch 7/8/3/5 + live GUI test; start with single files only. | Dragging a file out of an archive into Finder/other apps is a real archive-tool gesture (BetterZip/Keka have it). Risk: NSFilePromiseProvider bridging, temp extraction on drop, large files slow + temp disk. Single-file-first contains the risk. |
+| Drag entry out to Finder (file promise) | Done in app, needs live test | Keep; verify on a real Mac with a large file before calling it finished. | Correction 2026-12-20: the app already drags entries out (`.onDrag` + `dragItemProvider`, extracted on demand when the drop lands) — it was listed as deferred from the 2026-11-13 plan but shipped in the post-M7 batches. Remaining risk is only large-file latency/temp disk. |
+| Inspector panel (right-side metadata/preview) | Deferred (2026-11-13, not on main) | Defer. The inline preview panel already covers preview; an inspector adds layout state for metadata that is mostly in the list already. | Part of the full-redesign branch direction; main stays minimal. Revisit only with Table/sidebar if the full redesign resumes. |
+| Drag entry between folders inside the archive (move) | Not done | Defer. Rename exists; move-by-drag is convenience, not core strength. | Needs internal drag/drop + archive rewrite on drop; error surface on the edit path that already works. |
+| Own Dark Mode toggle | Cut | Keep cut. | HIG: appearance follows the system; a private toggle fights the OS setting. |
+| Liquid Glass styling | Deferred | Defer until macOS 26 is the floor. | SeekZip supports macOS 14.6+; glass only exists on 26+, so it would be a second visual path to maintain. |
+| Dual-pane (Windows-style two panels) | Cut (research) | Keep cut. | Research verdict 2026-11-11: Finder-like single browser fits macOS; dual-pane is a Windows idiom. |
+| Create RAR archives | Impossible | Never. Extract-only for RAR, stated honestly in README. | No third party may create RAR without a RARLAB licence — the project's biggest deal-breaker, not a choice. |
+| More CLI/MCP features | Closed (Manh, 2026-11-11) | Keep closed. 15 MCP tools + CLI are enough; agent value is in the CLI. | Differentiator is real but narrow; more tools dilute maintenance. |
 | Multi-archive tabs | Deferred (2026-11-13) | Defer together with item 2 — same need, pick one when demand is real; prefer tabs over sidebar then (cheaper, familiar). | Each tab multiplies window state (archive, selection, navigation). No proven multi-archive need yet. |
 
 ## DONE
