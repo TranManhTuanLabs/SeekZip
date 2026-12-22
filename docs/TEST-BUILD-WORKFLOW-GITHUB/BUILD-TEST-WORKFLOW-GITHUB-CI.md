@@ -73,8 +73,7 @@ deferred.
 ## Artifact retention and delete-after-pre-release
 
 - Retention is 3 days (top of Manh's 1–3 day range, 2026-12-21): on
-  `main`, pull requests, and feature branches with the preview OFF
-  (the default), the artifact is the only download, so it must live
+  `main`, pull requests, and feature branches if the preview were OFF, the artifact is the only download, so it must live
   long enough to test; 30 days just accumulated duplicates.
 - When a branch pre-release IS published, the Releases page carries
   the same zip, so a final step deletes that run's artifact
@@ -90,9 +89,45 @@ deferred.
   `actions: write`, final delete step under the same
   `PUBLISH_BRANCH_PREVIEW` gate, no `continue-on-error`. Still owed:
   the first code-push run under it (a workflow-only push starts no
-  run, and the preview is currently OFF, so the delete step only
-  fires on a feature-branch push with the preview ON). Detail:
+  run, the preview was switched ON in `e48651a` (2026-12-23), so the
+  delete step fires on the next green feature-branch push). Detail:
   `GIT-CI-BUILD-SETUP.md` §3–§4.
+
+### Where a build lives: artifact vs pre-release (reader guide, 2026-12-23)
+
+This setup is optimised for the GitHub free tier, aligned with
+TransPeek Mac/Windows and SeeLess. Two different stores hold build
+files:
+
+- **Actions artifact** — attached to one workflow run, counts
+  against the free 500 MB artifact-storage quota, expires after
+  **3 days**. The app zip is only about 5 MB, so quota pressure is
+  low; retention is the fallback window, not the main download path.
+- **Pre-release** — a file on the Releases page. It does not count
+  against the artifact quota and does not expire; it stays until a
+  cleanup step or a person deletes it.
+
+Branch preview is **ON** since `e48651a` (2026-12-23,
+`PUBLISH_BRANCH_PREVIEW: 'true'`). A green `feature/**` push uploads
+the artifact first (fallback if publishing fails), publishes
+pre-release `v<version>.<run>-branch` targeting that branch, then
+deletes that run's duplicate artifact immediately, freeing quota.
+`main` and pull-request runs keep their artifact for its 3 days —
+there is no main preview pre-release; formal releases stay manual.
+
+Cleanup deletes only older previews of the **same** branch, filtered
+by the branch each release targets (`target_commitish`) plus the
+`-branch` tag pattern — never another branch's preview, never a
+`-saved` tag. (History: a cleanup filter bug on the Windows repo
+once deleted the wrong branch's preview and later let 54 previews
+pile up; filtering by `target_commitish` is the fix — never clean
+up by tag pattern alone.)
+
+Limitation: each branch keeps only its newest preview, so two builds
+of the same branch cannot be compared from the Releases page. To
+keep an older build, tag it `-saved` before the next push, or
+re-run CI on the older commit to regenerate it. Branches created
+before a workflow change inherit it only after syncing `main`.
 
 ## Log policy: xcbeautify, never errors-only
 
