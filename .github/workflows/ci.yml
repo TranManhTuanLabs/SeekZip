@@ -39,7 +39,7 @@ permissions:
 # 'false' = branches only upload the Actions artifact (login needed). Default is OFF:
 # the Mac is logged in to GitHub, so the artifact can be downloaded from the Actions run.
 env:
-  PUBLISH_BRANCH_PREVIEW: 'false'
+  PUBLISH_BRANCH_PREVIEW: 'true'
 
 jobs:
   build-and-test:
