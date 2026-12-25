@@ -197,3 +197,7 @@ product decisions.
 ### 6. Change completion
 A change is not complete until relevant implementation, tests,
 documentation and project status records are aligned.
+
+## Internal-Docs — nơi để doc nội bộ (Manh chốt 2026-12-25)
+- Chiến lược, giá, Pro, phân tích đối thủ, marketing nháp: để ở repo private **Internal-Docs** (`projects/seekzip/`), kể cả khi repo app là private. Repo app chỉ chứa doc kỹ thuật trung tính, không link ngược sang Internal-Docs trong doc công khai.
+- Research kỹ thuật/UX trung tính, không chứa nội dung nội bộ: để `docs/RESEARCH/` trong repo này như hiện tại.
