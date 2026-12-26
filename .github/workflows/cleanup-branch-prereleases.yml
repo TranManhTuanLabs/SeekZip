@@ -1,0 +1,39 @@
+name: Cleanup branch pre-releases
+
+on:
+  delete:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    name: Delete pre-releases for deleted branch
+    if: github.event.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DELETED_BRANCH: ${{ github.event.ref }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Delete branch pre-releases
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$DELETED_BRANCH" = "$DEFAULT_BRANCH" ]; then
+            echo "Refusing to clean up the default branch: $DELETED_BRANCH"
+            exit 0
+          fi
+          echo "Deleted branch: $DELETED_BRANCH"
+          mapfile -t tags < <(
+            gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '.[] | select(.prerelease == true and .target_commitish == env.DELETED_BRANCH and (.tag_name | endswith("-branch"))) | .tag_name'
+          )
+          if [ "${#tags[@]}" -eq 0 ]; then
+            echo "No branch pre-releases found for $DELETED_BRANCH."
+            exit 0
+          fi
+          for tag in "${tags[@]}"; do
+            echo "Deleting pre-release and tag: $tag"
+            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+          done
