@@ -1,5 +1,11 @@
 # SeekZip
 
+[![macOS 14.6+](https://img.shields.io/badge/macOS-14.6%2B-black?logo=apple)](https://github.com/TranManhTuanLabs/SeekZip)
+[![Apple Silicon](https://img.shields.io/badge/Apple_Silicon-arm64-black?logo=apple)](https://github.com/TranManhTuanLabs/SeekZip)
+[![Swift](https://img.shields.io/badge/Swift-SwiftUI-orange?logo=swift)](https://github.com/TranManhTuanLabs/SeekZip)
+[![CI](https://github.com/TranManhTuanLabs/SeekZip/actions/workflows/ci.yml/badge.svg)](https://github.com/TranManhTuanLabs/SeekZip/actions/workflows/ci.yml)
+[![Free](https://img.shields.io/badge/price-free-brightgreen)](https://github.com/TranManhTuanLabs/SeekZip)
+
 **English** | [Tiếng Việt](README.vi.md) | [简体中文](README.zh-CN.md)
 
 **Find it inside. Extract only what you need.**
