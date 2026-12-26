@@ -8,8 +8,8 @@ dropped commit.
 
 | # | Idea | Why | Commit | How to test | CI |
 |---|------|-----|--------|-------------|----|
-| 1 | Copy Name in entry context menu | Only Copy Path existed; name is the common need | pending push | Right-click entry → Copy Name → paste | pending |
-| 2 | Per-entry compression ratio in inspector | Packed size alone does not show how well it compressed | pending push | Select entry, inspector shows "Packed … (27%)" | pending |
-| 3 | Archive file size in inspector archive card | Compare on-disk archive vs contents at a glance | pending push | Open archive, no selection, inspector card | pending |
-| 4 | Recent archives in command palette (⌘K) | Reopen by typing, no menu digging | pending push | ⌘K, type part of a recent archive name, Enter | pending |
-| 5 | Entry count in status bar when idle | Basic orientation without selecting anything | pending push | Open archive, status bar bottom right | pending |
+| 1 | Copy Name in entry context menu | Only Copy Path existed; name is the common need | 320d048b | Right-click entry → Copy Name → paste | #189 green |
+| 2 | Per-entry compression ratio in inspector | Packed size alone does not show how well it compressed | 320d048b | Select entry, inspector shows "Packed … (27%)" | #189 green |
+| 3 | Archive file size in inspector archive card | Compare on-disk archive vs contents at a glance | 320d048b | Open archive, no selection, inspector card | #189 green |
+| 4 | Recent archives in command palette (⌘K) | Reopen by typing, no menu digging | 320d048b | ⌘K, type part of a recent archive name, Enter | #189 green |
+| 5 | Entry count in status bar when idle | Basic orientation without selecting anything | 320d048b | Open archive, status bar bottom right | #189 green |
