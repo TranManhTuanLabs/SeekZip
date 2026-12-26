@@ -1071,6 +1071,11 @@ struct BrowserView: View {
                 Button("Quick Look") { selection = [entry.path]; quickLookSelected() }
                     .disabled(entry.isDirectory)
                 Button("Extract Selected") { selection = [entry.path]; extractSelected() }
+                Button("Copy Name") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(entry.name, forType: .string)
+                    status = "Name copied"
+                }
                 Button("Copy Path") { copyEntryPath(entry) }
                 if let crc = entry.crc {
                     Button("Copy CRC-32") {
@@ -1256,7 +1261,10 @@ struct BrowserView: View {
                             fromByteCount: Int64(entry.size), countStyle: .file))
                         if entry.packedSize > 0 {
                             inspectorRow("Packed", ByteCountFormatter.string(
-                                fromByteCount: Int64(entry.packedSize), countStyle: .file))
+                                fromByteCount: Int64(entry.packedSize), countStyle: .file)
+                                + (entry.size > 0
+                                   ? " (\(Int(Double(entry.packedSize) / Double(entry.size) * 100))%)"
+                                   : ""))
                         }
                     }
                     if let modified = entry.modified {
@@ -1297,6 +1305,8 @@ struct BrowserView: View {
             .font(.headline)
             .textSelection(.enabled)
         inspectorRow("Format", info.format.uppercased())
+        inspectorRow("Archive file", ByteCountFormatter.string(
+            fromByteCount: Int64(info.physicalSize), countStyle: .file))
         inspectorRow("Entries", "\(info.entries.count)")
         inspectorRow("Size", ByteCountFormatter.string(
             fromByteCount: Int64(info.totalUncompressed), countStyle: .file))
@@ -1412,7 +1422,11 @@ struct BrowserView: View {
             PaletteAction(title: "Remove Selected", shortcut: "") { removeSelected() },
             PaletteAction(title: "Show/Hide Inspector", shortcut: "⌥⌘I") { showInspector.toggle() },
             PaletteAction(title: "Settings…", shortcut: "⌘,") { showSettings = true },
-        ]
+        ] + recentArchives.map { path in
+            PaletteAction(
+                title: "Open Recent: \(URL(fileURLWithPath: path).lastPathComponent)",
+                shortcut: "") { openArchive(URL(fileURLWithPath: path)) }
+        }
     }
 
     private var statusLine: some View {
@@ -1436,6 +1450,8 @@ struct BrowserView: View {
                 Text(selectionSummary)
             } else if !filter.isEmpty {
                 Text("\(shownEntries.count) shown")
+            } else if let info {
+                Text("\(info.entries.count) entries")
             }
         }
         .font(.footnote).foregroundStyle(.secondary)
