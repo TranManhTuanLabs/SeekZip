@@ -28,6 +28,7 @@
 - Gộp các file liên quan thành **1 commit** rồi đẩy; không đẩy từng file qua trình duyệt.
 - **Luôn build (Manh 18/11/2026):** mọi commit code đều build app (không còn cổng `[build-app]`) — không cần thêm tag gì vào commit message.
 - Docs-only (docs/**, *.md) thì CI không chạy; sửa docs thì đẩy ngay cùng đợt (commit docs-only).
+- **Sync main vào nhánh — chỉ trước khi gộp (Manh 2026-12-30, áp dụng mọi repo):** nhánh chỉ sync main trước khi gộp vào main; không sync riêng khi main đổi workflow/hạ tầng để tránh tốn lượt CI, nhất là Mac khan máy. Lần sửa nhánh tiếp theo nếu cần workflow mới thì sync kèm trong cùng đợt sửa đó.
 - CI đang chờ/chưa chạy thì sửa xong đẩy luôn cho gộp vào run mới nhất; run cũ bị push mới đè lên mà huỷ (concurrency cancel) là bình thường, không cần báo.
 - Run bị huỷ mà KHÔNG có run mới đè lên thì HỎI Manh trước khi đoán nguyên nhân hay re-run.
 - Sau mỗi lần đẩy, tự theo dõi run CI mới nhất tới khi xong, rồi báo: xanh (kèm link tải) hoặc đỏ thật.
