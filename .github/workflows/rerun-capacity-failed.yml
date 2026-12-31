@@ -1,0 +1,145 @@
+name: Rerun capacity-failed CI
+
+# Purpose: when a CI run dies only because GitHub never gave it a macOS
+# runner, keep re-running it until a runner starts the job. Real code/test
+# failures and runs superseded by a newer commit are never re-run. See
+# docs/GIT-CI-BUILD-SETUP.md.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+# Purpose: serialize watchers per branch so two failure events cannot race.
+concurrency:
+  group: rerun-capacity-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  rerun:
+    # Purpose: only failed push CI runs can be capacity failures.
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'push' 
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      # Purpose: verify the capacity signature, re-run, and watch the next attempt.
+      - name: Re-run capacity-failed CI run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CREATED_AT: ${{ github.event.workflow_run.created_at }}
+        shell: python
+        run: |
+          import json, os, subprocess, sys, time
+          from datetime import datetime, timezone, timedelta
+          from urllib.parse import quote
+
+          REPO = os.environ["REPO"]
+          RUN_ID = int(os.environ["RUN_ID"])
+          RUN_NUMBER = os.environ["RUN_NUMBER"]
+          BRANCH = os.environ["BRANCH"]
+          HEAD_SHA = os.environ["HEAD_SHA"]
+          CREATED_AT = os.environ["CREATED_AT"]
+          MAX_AGE = timedelta(hours=48)
+          # Purpose: reserve 8 of GitHub's 50 re-runs for manual use.
+          MAX_AUTO_ATTEMPT = 43
+          CAPACITY_MARK = "was not acquired by Runner of type hosted"
+          # Purpose: stop before the 350-minute job timeout and hand back to manual.
+          DEADLINE = time.monotonic() + 5 * 60 * 60 + 45 * 60
+
+          def gh_api(path, method="GET"):
+              # Purpose: call the GitHub REST API through the preinstalled gh CLI.
+              out = subprocess.run(
+                  ["gh", "api", "-X", method, path],
+                  capture_output=True, text=True,
+              )
+              if out.returncode != 0:
+                  print(f"API {method} {path} failed: {out.stderr.strip()}", flush=True)
+                  return None
+              return json.loads(out.stdout) if out.stdout.strip() else {}
+
+          def still_newest():
+              # Purpose: skip runs superseded by a newer commit or CI run.
+              branch = quote(BRANCH, safe="")
+              latest = gh_api(
+                  f"repos/{REPO}/actions/workflows/ci.yml/runs"
+                  f"?branch={branch}&per_page=1"
+              )
+              runs = (latest or {}).get("workflow_runs", [])
+              if not runs or runs[0]["id"] != RUN_ID:
+                  print("stop: a newer CI run exists on this branch", flush=True)
+                  return False
+              ref = gh_api(f"repos/{REPO}/git/ref/heads/{quote(BRANCH, safe='/')}")
+              if not ref or ref.get("object", {}).get("sha") != HEAD_SHA:
+                  print("stop: branch head moved past this run", flush=True)
+                  return False
+              return True
+
+          def capacity_confirmed(jobs):
+              # Purpose: confirm GitHub's own capacity annotation before re-running.
+              capacity_jobs = [
+                  j for j in jobs
+                  if j["conclusion"] == "cancelled" and not j.get("steps")
+                  and not j.get("runner_name")
+              ]
+              for job in capacity_jobs:
+                  check_id = job["check_run_url"].rstrip("/").split("/")[-1]
+                  annotations = gh_api(f"repos/{REPO}/check-runs/{check_id}/annotations") or []
+                  if any(CAPACITY_MARK in (a.get("message") or "") for a in annotations):
+                      return True
+              return False
+
+          created = datetime.fromisoformat(CREATED_AT.replace("Z", "+00:00"))
+          # Purpose: loop here because a GITHUB_TOKEN re-run may not retrigger workflow_run.
+          while True:
+              if time.monotonic() > DEADLINE:
+                  print("stop: watcher time limit reached; re-run manually if still starved")
+                  sys.exit(1)
+              if datetime.now(timezone.utc) - created > MAX_AGE:
+                  print("stop: run is older than 48 hours")
+                  sys.exit(0)
+              run = gh_api(f"repos/{REPO}/actions/runs/{RUN_ID}")
+              if not run:
+                  time.sleep(60)
+                  continue
+              attempt = run["run_attempt"]
+              label = f"CI #{RUN_NUMBER} {BRANCH} attempt {attempt}"
+              if attempt >= MAX_AUTO_ATTEMPT and run["status"] == "completed":
+                  print(f"stop {label}: auto re-run cap reached, manual re-runs remain")
+                  sys.exit(0)
+              if not still_newest():
+                  sys.exit(0)
+              jobs = (gh_api(
+                  f"repos/{REPO}/actions/runs/{RUN_ID}/attempts/{attempt}/jobs?per_page=100"
+              ) or {}).get("jobs", [])
+              # Purpose: SeekZip has two macOS jobs; wait for the whole run,
+              # then re-run only if a failed job never got a runner. An
+              # earlier job may already have steps when build-app starves.
+              if run["status"] != "completed":
+                  print(f"wait {label}: run not completed yet", flush=True)
+                  time.sleep(60)
+                  continue
+              if run["conclusion"] == "success":
+                  print(f"done {label}: CI succeeded")
+                  sys.exit(0)
+              if run["conclusion"] != "failure" or not capacity_confirmed(jobs):
+                  print(f"stop {label}: not a confirmed capacity failure")
+                  sys.exit(0)
+              # Purpose: recheck guards immediately before re-running.
+              if not still_newest():
+                  sys.exit(0)
+              print(f"rerun {label}: capacity failure confirmed", flush=True)
+              if gh_api(f"repos/{REPO}/actions/runs/{RUN_ID}/rerun-failed-jobs", "POST") is None:
+                  print(f"stop {label}: re-run API call failed")
+                  sys.exit(1)
+              time.sleep(60)
