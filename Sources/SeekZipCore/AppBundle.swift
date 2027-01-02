@@ -10,7 +10,7 @@ import Foundation
 /// ID, e.g. `group.<TEAMID>.seekzip`) and replace the value here and
 /// in the three `.entitlements` files — see `docs/RELEASE.md`.
 public enum SeekZipAppGroup {
-    public static let suiteName = "group.com.seekzip.app"
+    public static let suiteName = "group.com.tranmanhtuanlabs.seekzip"
     /// Defaults keys shared by the app and its extensions (M6/M7).
     public static let defaultEngineKey = "seekzip.engine.default"
     public static let formatOverridesKey = "seekzip.engine.overrides"

@@ -114,7 +114,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MARKETING_VERSION = 0.2.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.seekzip.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tranmanhtuanlabs.seekzip;
 				PRODUCT_NAME = SeekZip;
 				SDKROOT = macosx;
 				SWIFT_OPTIMIZATION_LEVEL = -O;
@@ -313,7 +313,7 @@
 				INFOPLIST_FILE = SeekZipQuickLook/Info.plist;
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MARKETING_VERSION = 0.2.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.seekzip.app.QuickLook;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tranmanhtuanlabs.seekzip.QuickLook;
 				PRODUCT_NAME = SeekZipQuickLook;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -394,7 +394,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MARKETING_VERSION = 0.2.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.seekzip.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tranmanhtuanlabs.seekzip;
 				PRODUCT_NAME = SeekZip;
 				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -456,7 +456,7 @@
 				INFOPLIST_FILE = SeekZipFinderSync/Info.plist;
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MARKETING_VERSION = 0.2.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.seekzip.app.FinderSync;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tranmanhtuanlabs.seekzip.FinderSync;
 				PRODUCT_NAME = SeekZipFinderSync;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -538,7 +538,7 @@
 				INFOPLIST_FILE = SeekZipQuickLook/Info.plist;
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MARKETING_VERSION = 0.2.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.seekzip.app.QuickLook;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tranmanhtuanlabs.seekzip.QuickLook;
 				PRODUCT_NAME = SeekZipQuickLook;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -643,7 +643,7 @@
 				INFOPLIST_FILE = SeekZipFinderSync/Info.plist;
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MARKETING_VERSION = 0.2.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.seekzip.app.FinderSync;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tranmanhtuanlabs.seekzip.FinderSync;
 				PRODUCT_NAME = SeekZipFinderSync;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;

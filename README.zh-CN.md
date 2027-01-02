@@ -141,7 +141,7 @@ seekzip password forget secret.zip                # 忘记已保存的密码
 
 密码绝不作为命令行参数传入（那样会出现在进程列表中）。CLI 从
 `SEEKZIP_PASSWORD` 或已保存的密码获取密码——在应用与 CLI 中使用 macOS
-Keychain（`com.seekzip.passwords`），Linux 测试运行时仅用内存存储。
+Keychain（`com.tranmanhtuanlabs.seekzip.passwords`），Linux 测试运行时仅用内存存储。
 显式传入的密码永远优先于已保存的密码。MCP 工具使用相同的 `password`
 字段（`add_entries`、`remove_entries`、`rename_entries`、
 `convert_archive`、`verify_archive`）。

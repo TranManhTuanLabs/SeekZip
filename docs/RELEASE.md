@@ -61,9 +61,9 @@ Line Tools) and open it once so it finishes installing its components.
 ### 1.3 App Group
 
 The app and its extensions share engine settings through the App Group
-`group.com.seekzip.app` (placeholder — see below). In the developer
+`group.com.tranmanhtuanlabs.seekzip` (placeholder — see below). In the developer
 account, create an App Group with your Team ID prefix
-(`group.<TEAMID>.seekzip`), then replace `group.com.seekzip.app` with
+(`group.<TEAMID>.seekzip`), then replace `group.com.tranmanhtuanlabs.seekzip` with
 it in these places (same string everywhere):
 
 - `Sources/SeekZipCore/AppBundle.swift` (`SeekZipAppGroup.suiteName`)
@@ -113,8 +113,8 @@ open SeekZip.xcodeproj
 1. Select the **SeekZip** target → Signing & Capabilities → Team:
    pick your team. (The project ships with an empty team; Xcode will
    offer to fix signing — accept it, then check the bundle IDs are
-   still `com.seekzip.app`, `com.seekzip.app.FinderSync`,
-   `com.seekzip.app.QuickLook`, or your own equivalents.)
+   still `com.tranmanhtuanlabs.seekzip`, `com.tranmanhtuanlabs.seekzip.FinderSync`,
+   `com.tranmanhtuanlabs.seekzip.QuickLook`, or your own equivalents.)
 2. Select the **SeekZipCore** scheme? No — build the **SeekZip** scheme
    (Product → Build, ⌘B). The core builds as a static library inside
    the app; the CLI/MCP are not Xcode targets (they stay SwiftPM:

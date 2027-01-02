@@ -22,13 +22,13 @@ public protocol PasswordStoring: Sendable {
 }
 
 #if canImport(Security)
-/// macOS Keychain storage (service `com.seekzip.passwords`, account =
+/// macOS Keychain storage (service `com.tranmanhtuanlabs.seekzip.passwords`, account =
 /// the archive's absolute path). Keychain storage is opt-in: nothing
 /// is saved unless the user asks (CLI `password store` / the app's
 /// "remember password" toggle). A lookup for an unknown archive
 /// returns `nil` without prompting.
 public final class KeychainPasswordStore: PasswordStoring {
-    private let service = "com.seekzip.passwords"
+    private let service = "com.tranmanhtuanlabs.seekzip.passwords"
 
     public init() {}
 

@@ -11,7 +11,7 @@
 | ID | Task | Notes |
 |----|------|-------|
 | REL-DEV-ACCT | Apple Developer Program ($99/year) — confirm whether Manh has one | Owner-side. Without it: local "Sign to Run Locally" only, no notarisation, Gatekeeper blocks other Macs. See `docs/RELEASE.md` §1.1. |
-| REL-APP-GROUP | Create the real App Group (`group.<TEAMID>.seekzip`) and replace the placeholder `group.com.seekzip.app` in 4 places | Owner-side (`docs/RELEASE.md` §1.3). Until then the app falls back to plain `UserDefaults` and extensions cannot see engine settings. |
+| REL-APP-GROUP | Create the real App Group (`group.<TEAMID>.seekzip`) and replace the placeholder `group.com.tranmanhtuanlabs.seekzip` in 4 places | Owner-side (`docs/RELEASE.md` §1.3). Until then the app falls back to plain `UserDefaults` and extensions cannot see engine settings. |
 | REL-NOTARY | Notary profile `seekzip-notary` (one command on the Mac) | Owner-side (`docs/RELEASE.md` §1.4). `scripts/release.sh` expects this profile name. |
 | REL-DISK | Free disk space on the Mac (~12 GB free on 2026-11-07; full Xcode needs ~15 GB) | Owner-side (`docs/RELEASE.md` §1.2). |
 | REL-APPICON | Final AppIcon | 3 draft candidates in `AppIcon/` (X3 dark, Y1 light-white-shine, Y2 light-lavender) + shortlist U/I not yet uploaded. The project ships without an iconset — add `SeekZip/Assets.xcassets` with an AppIcon set before any release (`docs/RELEASE.md` §1, line ~246). |

@@ -100,7 +100,7 @@ the next agent's context starts here.
   entry), `Checksums.swift` (pure-Swift CRC-32 + SHA-256 with streaming
   accumulators), `PasswordStore.swift` (`PasswordStoring` protocol;
   Keychain on macOS via Security framework, service
-  `com.seekzip.passwords`; in-memory fallback on Linux, tests only),
+  `com.tranmanhtuanlabs.seekzip.passwords`; in-memory fallback on Linux, tests only),
   CLI `add|remove|rename|convert|verify|checksums|password store|forget`
   + `SEEKZIP_PASSWORD` (never a `-p` argument; explicit password wins
   over the stored one), MCP `add_entries` / `remove_entries` /
@@ -142,7 +142,7 @@ the next agent's context starts here.
   Finder Sync + Quick Look preview extensions; SeekZipCore linked as
   a static-library target, same sources as SwiftPM), engine settings
   shared through an App Group (`SeekZipAppGroup`, placeholder group id
-  `group.com.seekzip.app` — the owner must create the real group with
+  `group.com.tranmanhtuanlabs.seekzip` — the owner must create the real group with
   their Team ID prefix), `scripts/package-engines.sh` (7-Zip 26.06,
   SHA-256-pinned, verified by download on the VM; lsar/unar from
   Homebrew), `scripts/release.sh` (archive, Developer ID export,
@@ -231,7 +231,7 @@ versions disagree.
   built — the GUI, both extensions, signing, notarisation and the
   bundled helpers running sandboxed are all unverified until the
   first build on a Mac with full Xcode (see `docs/RELEASE.md` §0).
-  The App Group id is a placeholder (`group.com.seekzip.app`); the
+  The App Group id is a placeholder (`group.com.tranmanhtuanlabs.seekzip`); the
   Homebrew tap repo does not exist yet; the formula/cask SHA-256
   values are placeholders until the first release.
 - Passwords passed to `7zz` via `-p` are visible in the local process

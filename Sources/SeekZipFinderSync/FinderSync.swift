@@ -356,7 +356,7 @@ final class FinderSync: FIFinderSync {
 
     private static func openApp(with urls: [URL]) {
         guard let appURL = NSWorkspace.shared.urlForApplication(
-            withBundleIdentifier: "com.seekzip.app") else { return }
+            withBundleIdentifier: "com.tranmanhtuanlabs.seekzip") else { return }
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         NSWorkspace.shared.open(urls, withApplicationAt: appURL,
@@ -365,7 +365,7 @@ final class FinderSync: FIFinderSync {
 
     private static func openApp() {
         guard let appURL = NSWorkspace.shared.urlForApplication(
-            withBundleIdentifier: "com.seekzip.app") else { return }
+            withBundleIdentifier: "com.tranmanhtuanlabs.seekzip") else { return }
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         NSWorkspace.shared.openApplication(at: appURL, configuration: config,

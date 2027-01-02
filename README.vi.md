@@ -176,7 +176,7 @@ seekzip password forget secret.zip                # quên mật khẩu đã lưu
 
 Mật khẩu không bao giờ được truyền qua tham số dòng lệnh (nó sẽ hiện
 trong danh sách process). CLI lấy mật khẩu từ `SEEKZIP_PASSWORD` hoặc
-từ mật khẩu đã lưu — Keychain của macOS (`com.seekzip.passwords`) trong
+từ mật khẩu đã lưu — Keychain của macOS (`com.tranmanhtuanlabs.seekzip.passwords`) trong
 app và trên CLI, chỉ dùng bộ nhớ trong trên các lần chạy test Linux.
 Mật khẩu truyền trực tiếp luôn thắng mật khẩu đã lưu. MCP tools dùng
 cùng trường `password` (`add_entries`, `remove_entries`,

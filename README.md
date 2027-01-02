@@ -178,7 +178,7 @@ seekzip password forget secret.zip                # forget the stored password
 
 A password is never accepted as a command-line argument (it would show
 in the process list). The CLI takes it from `SEEKZIP_PASSWORD` or from
-the stored password — macOS Keychain (`com.seekzip.passwords`) in the
+the stored password — macOS Keychain (`com.tranmanhtuanlabs.seekzip.passwords`) in the
 app and on the CLI, an in-memory store only on Linux test runs. An
 explicit password always wins over the stored one. MCP tools take the
 same `password` field (`add_entries`, `remove_entries`, `rename_entries`,
