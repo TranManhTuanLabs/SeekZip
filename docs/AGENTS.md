@@ -2,6 +2,11 @@
 
 > Quy tắc làm việc cho AI (Muse) trong repo này. Đọc trước khi làm việc.
 
+## Chống regression — rà diff cũ/mới trước khi báo xong/đẩy (Manh 2027-01-02, áp dụng mọi repo)
+- Mỗi đợt viết code mới, xoá code cũ hoặc sửa code: trước khi báo xong/đẩy phải diff với bản gốc/main liên quan và rà lại một lượt toàn bộ phần đã xoá, đã sửa, đã viết mới. Mỗi dòng xoá phải trả lời được: xoá vì sao, hành vi cũ nào mất, có chủ ý và Manh đã duyệt chưa; không trả lời được thì khôi phục.
+- Lập checklist hành vi cũ quanh khu vực sửa (spec/doc + code cũ) và đối chiếu từng hành vi còn nguyên sau sửa, không chỉ test tính năng mới. Sửa dùng chung/component/event/hook/state phải rà mọi host/nơi dùng.
+- Báo cáo đợt sửa nêu diff đã rà, hành vi cũ đã giữ, phần cố ý bỏ/đổi. Chưa rà diff thì chưa gọi là xong, không đẩy.
+
 ## 1. Quy tắc làm việc — ngắn thì làm luôn, dài thì trình khung trước
 
 - **Ngắn, hiểu rõ thì làm luôn.**
